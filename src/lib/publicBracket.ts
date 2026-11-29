@@ -29,6 +29,7 @@ export interface PublicMatch {
   winner: 'a' | 'b' | null;
   status: 'pending' | 'live' | 'done';
   bye: boolean;
+  open?: true; // a first-round slot held for a late arrival
   walkover?: boolean;
   score: string;
   station?: number; // only while it is live
@@ -74,6 +75,7 @@ export function publicBracketView(store: Store, event: TournamentEvent, siblingN
         winner: m.winner && m.winner === m.a ? 'a' : m.winner && m.winner === m.b ? 'b' : null,
         status: m.status,
         bye: !!m.bye,
+        ...(m.open ? { open: true as const } : {}),
         ...(m.walkover ? { walkover: true } : {}),
         score: m.score,
         ...(live && m.station ? { station: m.station } : {}),

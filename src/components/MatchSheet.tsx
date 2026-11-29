@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react';
 import { canUndo, currentRound, matchNo, matchTitle, roundCount, roundName } from '../lib/bracket.ts';
 import type { Command } from '../lib/commands.ts';
 import { onSpotByPlayer } from '../lib/onspot.ts';
-import { feederOf, KIND_INFO, matchState, playedFor, stationSlots, telFor, undoBlockedBy, type MatchKind } from '../lib/day-ui.ts';
+import { feederOf, KIND_INFO, lateArrivals, matchState, playedFor, stationSlots, telFor, undoBlockedBy, type MatchKind } from '../lib/day-ui.ts';
 import type { PendingWork } from '../lib/db.ts';
 import type { Match, MatchDay } from '../lib/types.ts';
 import { cx, fmtTime, minutesSince } from '../lib/util.ts';
@@ -90,6 +90,38 @@ function NoShow({ m, names, onWalkover, absent, left }: { m: Match; names: Recor
         })}
       </div>
     </details>
+  );
+}
+
+/** A held first-round slot: put a checked-in late arrival in, or close it (the player waiting goes through on a bye). */
+function OpenSlotActions({ m, day, names, act, base }: { m: Match; day: MatchDay; names: Record<string, string>; act: (cmd: Command) => boolean; base: number }) {
+  const late = lateArrivals(day);
+  const waiting = (m.a ?? m.b)!;
+  const [pick, setPick] = useState(late[0]?.id ?? '');
+  const close = async () => {
+    if (await askConfirm(`Nobody for this open slot? ${names[waiting]} goes through on a bye.`, { ok: 'Close slot' })) act({ type: 'bracket.close', base, matchId: m.id });
+  };
+  return (
+    <>
+      <p className="sheet-why">This slot is held for a late arrival. {late.length ? 'Put someone who has checked in into it:' : 'Nobody is waiting for a slot yet — check the late player in (or register a walk-in) first.'}</p>
+      {late.length > 0 && (
+        <div className="sheet-missing">
+          <select aria-label="Who goes in" value={pick} onChange={(e) => setPick(e.target.value)}>
+            {late.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <button className="btn accent" disabled={!pick} onClick={() => pick && act({ type: 'bracket.place', base, matchId: m.id, side: m.a ? 'b' : 'a', playerId: pick })}>
+            Put in
+          </button>
+        </div>
+      )}
+      <button className="btn ghost block" onClick={() => void close()}>
+        Close the slot — {names[waiting]} gets a bye
+      </button>
+    </>
   );
 }
 
@@ -235,6 +267,8 @@ function MatchBody({ m, day, names, igns, hq, cmds, pendingText, onCheckIn, onCl
             <NoShow m={m} names={names} onWalkover={walkoverTo} left />
           </>
         )}
+
+        {st.kind === 'openslot' && <OpenSlotActions m={m} day={day} names={names} act={act} base={cmds.base} />}
 
         {st.kind === 'busy' && st.busyWith && (
           <p className="sheet-why">

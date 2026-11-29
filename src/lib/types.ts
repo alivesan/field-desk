@@ -92,6 +92,8 @@ export interface Match {
   status: 'pending' | 'live' | 'done';
   bye?: boolean;
   walkover?: boolean;
+  /** First round only: the empty side is held for a late arrival — not a bye until it is filled (bracket.place) or closed (bracket.close). */
+  open?: true;
   station?: number;
   score: string;
   startedAt?: string;

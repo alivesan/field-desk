@@ -1,0 +1,77 @@
+/* HQ's bracket builder (components/BracketBuilder.tsx): the summary card, the dials, the folded first round. Tokens from base.css. */
+
+.bb-summary {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 20px;
+  padding: 18px 20px;
+  border-left: 3px solid var(--accent);
+  background: var(--paper-2);
+}
+.bb-summary.empty {
+  border-left-color: var(--warn);
+}
+.bb-summary strong {
+  font: 400 32px/1.1 var(--serif);
+  letter-spacing: -0.015em;
+}
+.bb-summary span {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.bb-summary .bb-time {
+  font: 500 12px/1.4 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.bb-dials {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 32px;
+  margin-bottom: 18px;
+}
+@media (max-width: 720px) {
+  .bb-dials {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.bb-dial {
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 4px;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+.bb-dial legend {
+  padding: 10px 0 8px;
+}
+.bb-dial .seg {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.bb-dial .hint {
+  margin: 8px 0 0;
+}
+.bb-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+.bb-pair legend {
+  grid-column: 1 / -1;
+}
+
+.bb-preview > summary {
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.bb-open {
+  color: var(--accent);
+  font-style: italic;
+}
+.bb-bye {
+  color: var(--muted);
+}

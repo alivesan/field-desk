@@ -1251,6 +1251,30 @@ fieldset.sheet-actions[disabled] {
 .rstrip-round.later {
   color: var(--muted);
 }
+.openslots {
+  margin: 0 0 24px;
+  padding: 14px 16px 6px;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+}
+.openslots .qhead h2 {
+  margin: 0;
+}
+.openslots .hint {
+  margin: 4px 0 8px;
+}
+.openslots select {
+  max-width: 180px;
+  min-height: 40px;
+  font: 400 14px/1.2 var(--sans);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+}
+.openslot-tag {
+  color: var(--accent);
+  font-style: italic;
+}
 .qheld {
   margin-top: 14px;
   padding: 12px 14px;

@@ -22,7 +22,8 @@ export type Command =
   | { type: 'bracket.reset'; base: number } // clears the bracket (matches) only — players and check-ins stay
   | { type: 'players.set'; base: number; players: Player[] } // replace the roster (0–256); clears an unstarted bracket
   | { type: 'players.seed'; base: number; order: string[] } // every player id, in seed order; clears an unstarted bracket
-  | { type: 'bracket.build'; base: number; stations?: number; pairs?: [string | null, string | null][] | null } // from the saved seeds
+  | { type: 'bracket.build'; base: number; stations?: number; pairs?: [string | null, string | null][] | null; checkedInOnly?: true; open?: number; shuffle?: true } // from the saved seeds; HQ's builder adds who's in, open slots, shuffle
+  | { type: 'bracket.close'; base: number; matchId?: string } // an open slot (or every one) becomes a bye
   // HQ: put a player into a first-round slot (null = empty it) while that match hasn't been played; `base` must be current.
   // swap: the player already sits in another first-round slot — the two slots trade occupants (an empty target is fine)
   | { type: 'bracket.place'; base: number; matchId: string; side: 'a' | 'b'; playerId: string | null; swap?: true }
