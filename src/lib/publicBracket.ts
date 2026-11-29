@@ -212,25 +212,27 @@ export function openingNote(matches: PublicMatch[], total: number): string {
 export interface PathStep {
   round: number;
   match: PublicMatch;
-  /** won / lost: played; live: on now; next: their next match; later: a round they'd reach by winning; bye: went straight through */
-  state: 'won' | 'lost' | 'live' | 'next' | 'later' | 'bye';
+  /** won / lost: played; live: on now; next: their next match (the opponent may still be undecided); bye: went straight through */
+  state: 'won' | 'lost' | 'live' | 'next' | 'bye';
   opponent: string | null; // null = not decided yet (see feeder) or nobody (a no-show)
   feeder?: PublicMatch; // the match that decides the opponent, while it isn't decided
 }
 
-/** A player's road through the bracket, by seed: from their first match to the final, stopping where they went out. */
+/**
+ * A player's road through the bracket so far, by seed: what they've played (or skipped with a bye), then the match
+ * they're on or have next. Nothing beyond that — later rounds aren't known yet — and it ends where they went out.
+ */
 export function myPath(matches: PublicMatch[], seed: number, total: number): PathStep[] {
   const first = matches.filter((m) => m.aSeed === seed || m.bSeed === seed).sort((x, y) => x.round - y.round)[0];
   if (!first) return [];
   const out: PathStep[] = [];
   let idx = first.index;
-  let nextSeen = false;
   for (let r = first.round; r < total; r++) {
     const m = matches.find((x) => x.round === r && x.index === idx);
     if (!m) break;
     const placed = m.aSeed === seed || m.bSeed === seed;
-    // My side: where I sit, or (not placed yet) the side my previous match feeds.
-    const mine: 'a' | 'b' = placed ? (m.aSeed === seed ? 'a' : 'b') : r > first.round && out.length ? (out[out.length - 1].match.index % 2 === 0 ? 'a' : 'b') : 'a';
+    // My side: where I sit, or (not placed yet: the server hasn't moved me on) the side my previous match feeds.
+    const mine: 'a' | 'b' = placed ? (m.aSeed === seed ? 'a' : 'b') : out.length && out[out.length - 1].match.index % 2 === 1 ? 'b' : 'a';
     const opponent = mine === 'a' ? m.b : m.a;
     const feeder = opponent === null ? feederMatch(m, mine === 'a' ? 1 : 0, matches) : undefined;
     if (placed && m.bye) out.push({ round: r, match: m, state: 'bye', opponent: null });
@@ -238,12 +240,10 @@ export function myPath(matches: PublicMatch[], seed: number, total: number): Pat
       const won = m.winner === mine;
       out.push({ round: r, match: m, state: won ? 'won' : 'lost', opponent });
       if (!won) break;
-    } else if (placed && m.status === 'live') out.push({ round: r, match: m, state: 'live', opponent });
-    else if (!nextSeen) {
-      nextSeen = true;
-      out.push({ round: r, match: m, state: placed ? 'next' : 'later', opponent, ...(feeder ? { feeder } : {}) });
-    } else out.push({ round: r, match: m, state: 'later', opponent, ...(feeder ? { feeder } : {}) });
-    if (placed && m.status === 'live') nextSeen = true;
+    } else {
+      out.push({ round: r, match: m, state: placed && m.status === 'live' ? 'live' : 'next', opponent, ...(feeder ? { feeder } : {}) });
+      break; // nothing past the match they're on or have next
+    }
     idx = Math.floor(idx / 2);
   }
   return out;

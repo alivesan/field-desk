@@ -254,17 +254,17 @@ test('round names for players: an opening round full of byes is "Opening", not "
   assert.equal(playerRoundShort(1, 5, full), 'R16');
 });
 
-test('myPath: a player’s road — played, next, the rounds they would reach, and where it stops', () => {
+test('myPath: a player’s road so far — what they played, then the match they’re on or have next; nothing further', () => {
   const m = (over: (x: Match[]) => void = () => {}) => publicBracketView(store(day(over)), event, []).matches;
   const fresh = myPath(m(), 1, 2);
-  assert.deepEqual(fresh.map((p) => [p.round, p.state, p.opponent]), [[0, 'next', 'Kabir Singh'], [1, 'later', null]]);
-  assert.equal(fresh[1].feeder && matchLabel(fresh[1].feeder), 'M2', 'the final is against the winner of M2');
+  assert.deepEqual(fresh.map((p) => [p.round, p.state, p.opponent]), [[0, 'next', 'Kabir Singh']], 'no predicted later rounds');
   const won = myPath(m((x) => (Object.assign(at(x, 0, 0), { status: 'done', winner: 'hash-a', score: '2-0' }), Object.assign(at(x, 1, 0), { a: 'hash-a' }))), 1, 2);
   assert.deepEqual(won.map((p) => [p.state, p.opponent]), [['won', 'Kabir Singh'], ['next', null]]);
+  assert.equal(won[1].feeder && matchLabel(won[1].feeder), 'M2', 'the final is against the winner of M2');
   const lost = myPath(m((x) => Object.assign(at(x, 0, 0), { status: 'done', winner: 'hash-d' })), 1, 2);
   assert.deepEqual(lost.map((p) => p.state), ['lost'], 'stops where they went out');
   const live = myPath(m((x) => Object.assign(at(x, 0, 0), { status: 'live', station: 3 })), 4, 2);
-  assert.deepEqual(live.map((p) => p.state), ['live', 'later']);
+  assert.deepEqual(live.map((p) => p.state), ['live']);
   assert.deepEqual(myPath(m(), 99, 2), []);
   const three = players.slice(0, 3);
   const bye = myPath(publicBracketView(store({ players: three, checkIn: {}, matches: buildBracket(three, null, 'b'), stations: 1, version: 1 }), event, []).matches, 1, 2);
