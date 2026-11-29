@@ -74,7 +74,7 @@ test('schema: ids and references', () => {
 });
 
 test('schema: admin code format and uniqueness across admins', () => {
-  has(validateDocument('admins', fixtureAdmin('a3', 'AAO2'), ctx()), /^code: must be 4 characters/);
+  has(validateDocument('admins', fixtureAdmin('a3', 'AAO2'), ctx()), /^code: must be 6 \(or an older 4\) characters/);
   has(validateDocument('admins', fixtureAdmin('a3', 'aaa2'), ctx()), /^code:/);
   has(validateDocument('admins', fixtureAdmin('a3', 'AAA2'), ctx()), /^code: is already used/);
   assert.deepEqual(validateDocument('admins', fixtureAdmin('a1', 'AAA2'), ctx()), []); // itself

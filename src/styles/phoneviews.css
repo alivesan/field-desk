@@ -1,0 +1,80 @@
+/* HQ's Number lookups log (components/PhoneViews.tsx), on the Team page. Tokens from base.css. */
+
+.pv > summary {
+  cursor: pointer;
+  list-style: none;
+  flex-wrap: wrap;
+}
+.pv > summary::-webkit-details-marker {
+  display: none;
+}
+.pv > summary h2::before {
+  content: '▸ ';
+  font-size: 0.6em;
+  vertical-align: 0.25em;
+  color: var(--muted);
+}
+.pv[open] > summary h2::before {
+  content: '▾ ';
+}
+
+.pv-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 10px;
+  margin: 16px 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.pv-person {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  min-height: 44px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent);
+  background: var(--paper-2);
+  color: var(--ink);
+  font: 400 14px/1.35 var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+.pv-person span {
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.pv-person.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.pv-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+.pv-list li {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+}
+.pv-when,
+.pv-where {
+  font: 500 12px/1.4 var(--mono);
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+.pv-what {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .pv-list li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

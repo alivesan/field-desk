@@ -290,7 +290,7 @@ function Bracket({ view, fetchedAt, stale }: { view: PublicBracketView; fetchedA
     const [name, ign, seed, key] = side === 0 ? [m.a, m.aIgn, m.aSeed, 'a'] : [m.b, m.bIgn, m.bSeed, 'b'];
     if (name === null) {
       const f = feederMatch(m, side, matches);
-      return <span className="pb-slot empty">{m.bye && m.round === 0 ? 'Bye' : m.open ? 'Open slot' : f ? `Winner of ${matchLabel(f)}` : m.round === 0 ? '—' : 'To be decided'}</span>;
+      return <span className="pb-slot empty">{m.bye && m.round === 0 ? 'Bye' : m.open ? 'Open slot' : f && f.status === 'done' && !f.winner ? 'No one — both out' : f ? `Winner of ${matchLabel(f)}` : m.round === 0 ? '—' : 'To be decided'}</span>;
     }
     const lit = seed !== null && seed === followed;
     const won = m.status === 'done' && !m.bye && m.winner === key;
@@ -398,6 +398,7 @@ function Bracket({ view, fetchedAt, stale }: { view: PublicBracketView; fetchedA
                           <span className="pb-no">{matchLabel(m)}</span>
                           {m.score && <span className="pb-score">{m.score}</span>}
                           {m.walkover && <span className="pb-wo">W/O</span>}
+                          {m.noShow && <span className="pb-wo">No-show</span>}
                           {m.status === 'live' ? (
                             <span className="pb-tag live">
                               <i className="pb-dot fd-pulse" aria-hidden />

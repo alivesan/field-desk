@@ -4,7 +4,7 @@
  * "Call". No browser APIs, explicit .ts imports only, so Node tests can load it.
  */
 import type { Match, MatchDay, Player } from './types.ts';
-import { nextOf } from './bracket.ts';
+import { nextOf, startedAfter } from './bracket.ts';
 import { maskPhone } from './phone.ts';
 
 /** `tel:` link for a stored number, or null when there is nothing dialable. 10-digit Indian mobiles get +91; longer numbers are already international (+); anything else is dialled as stored. */
@@ -31,16 +31,16 @@ export const maskedPhone = (p: Pick<Player, 'phone' | 'phoneEnd'>): string => ma
  * What a screen may show of a player's number:
  * 'open' — the full number is here (HQ, or the player is checked in);
  * 'after-check-in' — an admin and the player isn't checked in yet: only the last 4;
- * 'loading' — checked in just now, the full number arrives with the server's next sync;
+ * 'ask' — an admin and the player is checked in: the number stays on the server until they tap Show number (logged for HQ);
  * 'none' — there is no number on the list.
  */
-export type NumberAccess = 'open' | 'after-check-in' | 'loading' | 'none';
+export type NumberAccess = 'open' | 'after-check-in' | 'ask' | 'none';
 
 export function numberAccess(p: Pick<Player, 'phone' | 'phoneEnd'>, checkedIn: boolean, hq: boolean): NumberAccess {
   if (hq) return p.phone ? 'open' : 'none';
   // Not checked in: hidden even if this device still holds the number (an undo not yet synced).
   if (!checkedIn) return p.phone || p.phoneEnd ? 'after-check-in' : 'none';
-  return p.phone ? 'open' : p.phoneEnd ? 'loading' : 'none';
+  return p.phone ? 'open' : p.phoneEnd ? 'ask' : 'none';
 }
 
 /** The `tel:` link for Call, only when the rule lets this person see the number. */
@@ -115,8 +115,7 @@ export const feederOf = (m: Match, side: 0 | 1, all: Match[]): Match | undefined
 /** Why a result or live match can't be undone: the follow-on match that has already started (or null when it can). */
 export function undoBlockedBy(m: Match, all: Match[]): Match | null {
   if (m.status !== 'done' || m.bye) return null;
-  const n = nextOf(m, all);
-  return n && n.status !== 'pending' ? n : null;
+  return startedAfter(m, all);
 }
 
 /** Whole minutes between start and finish ('' when either is missing). */
@@ -153,3 +152,7 @@ export const pathOf = (matches: Match[], pid: string): Set<string> => new Set(ma
 /** How the line leaving a match toward the next round is drawn: accent while it is being played, ink once decided, faint until then (a bye decides nothing). */
 export type WireTone = 'rule' | 'ink' | 'live';
 export const wireTone = (m: Match): WireTone => (m.bye ? 'rule' : m.status === 'live' ? 'live' : m.status === 'done' ? 'ink' : 'rule');
+
+/** The confirm for a double no-show — the same words in the Queue and on the match sheet. */
+export const neitherCameQuestion = (m: Match, names: Record<string, string>) =>
+  `Neither ${names[m.a!]} nor ${names[m.b!]} came? Both are out — nobody goes through from this match, and whoever they’d have played next gets a bye. Undo takes it back.`;

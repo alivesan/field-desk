@@ -64,3 +64,21 @@ test('F21: wrong HQ codes from one source are limited per source', async () => {
     await t.close();
   }
 });
+
+test('codes: new ones are 6 characters, older 4-character ones still pass; IPv6 counts per /64; a right code doesn’t wipe the wrong ones', async () => {
+  const { ADMIN_CODE } = await import('../src/lib/schema.ts');
+  const { bucketOf, createLoginLimiter } = await import('../server/ratelimit.ts');
+  assert.ok(ADMIN_CODE.test('K7Q2') && ADMIN_CODE.test('K7Q2MN'));
+  assert.ok(!ADMIN_CODE.test('K7Q2M') && !ADMIN_CODE.test('K7Q2MNP') && !ADMIN_CODE.test('K7Q0MN'));
+  assert.equal(bucketOf('2001:db8:abcd:12:1:2:3:4'), bucketOf('2001:db8:abcd:12::9'));
+  assert.notEqual(bucketOf('2001:db8:abcd:12::1'), bucketOf('2001:db8:abcd:13::1'));
+  assert.equal(bucketOf('203.0.113.9'), '203.0.113.9');
+  let t = 0;
+  const lim = createLoginLimiter({ perSource: 3, perSourceWindowMs: 60000, adminGlobal: 1000, adminGlobalWindowMs: 60000 }, () => t);
+  for (let i = 0; i < 2; i++) lim.fail('1.2.3.4', 'admin');
+  lim.succeed('1.2.3.4', 'admin');
+  lim.fail('1.2.3.4', 'admin');
+  assert.ok(lim.blockedFor('1.2.3.4', 'admin') > 0, 'still counted after a right code');
+  t += 60001;
+  assert.equal(lim.blockedFor('1.2.3.4', 'admin'), 0);
+});

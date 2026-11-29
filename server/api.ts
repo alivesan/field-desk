@@ -13,6 +13,7 @@ import { isPrintKind, PRINT_KINDS, printSpecOf, thisWeekKits } from '../src/lib/
 import { campaignStoreNames, storeShortName } from '../src/lib/names.ts';
 import { storeDate } from '../src/lib/recce.ts';
 import { publicBracketOf, turnOnPublicBracket } from '../src/lib/publicBracket.ts';
+import { newPlayerSalt, rekeyPlayers } from './player-ids.ts';
 import { openDatabase, photoIds } from './migrate.ts';
 import { acquireLock } from './lock.ts';
 import { createSessions, hashToken, TOKEN } from './sessions.ts';
@@ -118,6 +119,8 @@ export interface ApiOptions {
   maxPhotoBytes?: number;
   /** Photos per store (MAX_PHOTOS_PER_STORE). Default 500. */
   maxPhotosPerStore?: number;
+  maxDocBytes?: number; // tests: a small cap
+  maxPhoneViewsPerHour?: number; // an admin's Show number lookups per hour (MAX_PHONE_VIEWS_PER_HOUR, default 40)
   loginLimits?: Partial<LimitConfig>;
   /** Player self check-in limits (server/public.ts). */
   publicLimits?: Partial<PublicLimitConfig>;
@@ -158,6 +161,11 @@ const BATCH_ID = /^[\w-]{6,60}$/;
 const COMMAND_ID = /^[\w-]{6,48}$/;
 const PHOTO_ID = /^[a-z0-9]{6,40}$/;
 const MAX_JSON = 4 * 1024 * 1024;
+/**
+ * Largest a saved document may grow to. A real store is a few tens of KB; without a cap one batch of path writes
+ * (an index like 10000 makes a 10,001-slot array) could grow a store to hundreds of MB and take the server down.
+ */
+const MAX_DOC_BYTES = 2 * 1024 * 1024;
 const STEAM_BODY_MAX = 16 * 1024;
 const IDEMPOTENCY_KEY = /^[\x21-\x7e]{1,128}$/;
 const OTP_CODE = /^[A-Z0-9]{5}$/;
@@ -221,6 +229,7 @@ export function createApi(opts: ApiOptions) {
   };
   const maxPhoto = opts.maxPhotoBytes ?? (envNum('MAX_PHOTO_MB') ?? 15) * 1024 * 1024;
   const maxPhotosPerStore = opts.maxPhotosPerStore ?? envNum('MAX_PHOTOS_PER_STORE') ?? 500;
+  const maxDoc = opts.maxDocBytes ?? MAX_DOC_BYTES;
 
   fs.mkdirSync(dataDir, { recursive: true });
   const releaseLock = acquireLock(dataDir, (msg) => log('warn', 'stale-lock', { message: msg }));
@@ -334,25 +343,34 @@ export function createApi(opts: ApiOptions) {
   const storesOf = (who: Who) => Object.values(docs.stores).filter((s) => owns(who, s));
 
   /**
-   * Admins see a player's full number only once the player is checked in (at the desk or by QR) —
-   * then they may need to call them. Before that they get the last 4 digits, enough to tell people
-   * apart. QR check-in matches numbers on the server, so it doesn't need the client to have them.
+   * Admins never get players' full numbers in their copy of the store — only the last 4 digits, enough to tell people
+   * apart. To call a checked-in player they ask for that one number (POST /api/store/phone), which is logged for HQ
+   * (GET /api/phone-views). QR check-in matches numbers on the server, so it doesn't need the client to have them.
    */
   function phonesForAdmins(day: Store['day']): Store['day'] {
     if (!day?.players) return day;
-    const here = (id: string) => !!day.checkIn?.[id];
     const players = day.players.map((p) => {
-      if (!p.phone || here(p.id)) return p;
+      if (!p.phone) return p;
       const { phone, ...rest } = p;
       return { ...rest, phoneEnd: phone.slice(-4) };
     });
     const onSpot = day.onSpot?.map((e) => {
-      if (!e.phone || here(e.playerId)) return e;
+      if (!e.phone) return e;
       const { phone: _hidden, ...rest } = e;
       return rest;
     });
     return { ...day, players, ...(onSpot ? { onSpot } : {}) };
   }
+
+  /* ---------- number lookups: one number at a time, logged ---------- */
+
+  db.exec('CREATE TABLE IF NOT EXISTS phone_views (at INTEGER NOT NULL, principal TEXT NOT NULL, actor TEXT NOT NULL, store_id TEXT NOT NULL, player_id TEXT NOT NULL, player_name TEXT NOT NULL)');
+  db.exec('CREATE INDEX IF NOT EXISTS phone_views_at ON phone_views (at)');
+  db.prepare('DELETE FROM phone_views WHERE at < ?').run(now() - 180 * 864e5); // half a year is plenty for "who looked"
+  const addPhoneView = db.prepare('INSERT INTO phone_views (at, principal, actor, store_id, player_id, player_name) VALUES (?, ?, ?, ?, ?, ?)');
+  const phoneViewsSince = db.prepare('SELECT COUNT(*) AS n FROM phone_views WHERE principal = ? AND at >= ?');
+  const listPhoneViews = db.prepare('SELECT at, principal, actor, store_id AS storeId, player_id AS playerId, player_name AS playerName FROM phone_views ORDER BY at DESC LIMIT ?');
+  const maxPhoneViewsPerHour = opts.maxPhoneViewsPerHour ?? envNum('MAX_PHONE_VIEWS_PER_HOUR') ?? 40;
 
   /**
    * The code a store's card may show now (cardOtp): the lookup state counts only while the feature is on, so turning it off leaves the plain code.
@@ -406,7 +424,8 @@ export function createApi(opts: ApiOptions) {
           .map(([id, e]) => {
             // The creatives sheet link and the print desk's token are capabilities too (the desk link is public).
             // The marketing texts (prize pool, promo copy) are HQ's own working notes.
-            const { storeSheet: _hq, printSheet: _sheet, printDesk: _desk, marketing: _promo, ...rest } = e as typeof e & { storeSheet?: unknown; printSheet?: unknown; printDesk?: unknown; marketing?: unknown };
+            // The player-id salt keeps ids from being worked back to phone numbers: never on an admin's phone.
+            const { storeSheet: _hq, printSheet: _sheet, printDesk: _desk, marketing: _promo, playerSalt: _salt, ...rest } = e as typeof e & { storeSheet?: unknown; printSheet?: unknown; printDesk?: unknown; marketing?: unknown };
             return [id, rest as typeof e];
           }),
       ),
@@ -490,6 +509,11 @@ export function createApi(opts: ApiOptions) {
         if (changed.length) {
           throw new HttpError(403, 'protected', `${changed.join(', ')} change only through commands (POST /api/command).`, { paths: changed.map((p) => `stores/${id}.${p}`) });
         }
+      }
+      const size = JSON.stringify(doc).length;
+      // Only growth past the cap is refused, so a document already over it (none should be) can still be edited down.
+      if (size > maxDoc && size > (prev ? JSON.stringify(prev).length : 0)) {
+        throw new HttpError(413, 'too-large', `${k}/${id} would be ${Math.round(size / 1024)} KB — the most a document may hold is ${Math.round(maxDoc / 1024)} KB.`);
       }
       if (doc.id !== id) problems.push(`${k}/${id}: id: must match the document id`);
       const before = prev ? new Set(docProblems(k, prev, docs)) : new Set<string>();
@@ -584,6 +608,19 @@ export function createApi(opts: ApiOptions) {
       if (!day || typeof day !== 'object' || Array.isArray(day) || (day as Record<string, unknown>).checkInSource !== undefined) continue;
       (day as Record<string, unknown>).checkInSource = {};
       seeded.push({ k: 'stores', id: docId, p: ['day', 'checkInSource'], v: {} });
+    }
+    // A campaign's player-id salt is the server's: set once (here, for a new campaign), never changed or removed by a batch.
+    for (const [k, docId] of touched.values()) {
+      if (k !== 'events') continue;
+      const before = docs.events[docId]?.playerSalt;
+      const after = work.events[docId] as TournamentEvent | undefined;
+      if (!after) continue;
+      // Dropped (a whole campaign written back from an older copy) is put back; changed to something else is refused.
+      if (before && after.playerSalt && after.playerSalt !== before) throw new HttpError(403, 'protected', 'A campaign’s player-id salt is set by the server only.', { paths: [`events/${docId}.playerSalt`] });
+      if (!after.playerSalt) {
+        after.playerSalt = before ?? newPlayerSalt();
+        seeded.push({ k: 'events', id: docId, p: ['playerSalt'], v: after.playerSalt });
+      }
     }
     // A store created by this batch gets its public bracket link (on) in the same commit.
     for (const [k, docId] of touched.values()) {
@@ -684,6 +721,34 @@ export function createApi(opts: ApiOptions) {
     ensureBracketLinks();
   } catch (e) {
     log('warn', 'bracket-links-failed', errorFields(e)); // not worth stopping the server: the check-in page tries again
+  }
+
+  /**
+   * Every campaign gets its player-id salt, and players whose ids are still the old unsalted hash of their number get salted
+   * ids (everywhere in their store), in one server commit at start. After that there is nothing left to do: new ids are salted.
+   */
+  function ensurePlayerSalts() {
+    const events = Object.values(docs.events).filter((e) => !e.playerSalt);
+    const saltOf = (eventId: string) => docs.events[eventId]?.playerSalt ?? salts.get(eventId);
+    const salts = new Map(events.map((e) => [e.id, newPlayerSalt()]));
+    const stores = Object.values(docs.stores)
+      .map((s) => ({ s, next: saltOf(s.eventId) ? rekeyPlayers(s, saltOf(s.eventId)!) : null }))
+      .filter((x): x is { s: Store; next: Store } => !!x.next);
+    if (!events.length && !stores.length) return;
+    const { work, touched } = workCopy([...events.map((e): [DocKind, string] => ['events', e.id]), ...stores.map(({ s }): [DocKind, string] => ['stores', s.id])]);
+    const [was, is]: Docs[] = [{ events: {}, stores: {}, admins: {}, accounts: {} }, { events: {}, stores: {}, admins: {}, accounts: {} }];
+    for (const e of events) [was.events[e.id], is.events[e.id]] = [e, (work.events[e.id] = { ...e, playerSalt: salts.get(e.id)! })];
+    for (const { s, next } of stores) [was.stores[s.id], is.stores[s.id]] = [s, (work.stores[s.id] = next)];
+    const ops = diffDocs(was, is);
+    check(work, touched, false);
+    const id = `player-salt-${randomBytes(9).toString('base64url')}`;
+    commit(id, sha256(canonical({ ops })), work, touched, id, ops);
+    log('info', 'player-ids-salted', { campaigns: events.length, stores: stores.length });
+  }
+  try {
+    ensurePlayerSalts();
+  } catch (e) {
+    log('error', 'player-salt-failed', errorFields(e)); // the server still runs; ids stay as they were until the next start
   }
 
   const toornamentAuto = createToornamentAuto(
@@ -888,6 +953,33 @@ export function createApi(opts: ApiOptions) {
         throw e;
       }
       return send(res, 200, { seq: runCommand(who, body.id, body.storeId, cmd) });
+    }
+
+    // An admin's Show number: one checked-in player's number, logged with who asked. HQ has every number already.
+    if (route === 'POST /api/store/phone') {
+      const body = await readJson(req, 2000);
+      const storeId = typeof body?.storeId === 'string' ? body.storeId : '';
+      const playerId = typeof body?.playerId === 'string' ? body.playerId : '';
+      if (!/^[\w-]{1,64}$/.test(storeId) || !/^[\w-]{1,80}$/.test(playerId)) throw new HttpError(400, 'bad-request', 'bad store or player id');
+      const store = docs.stores[storeId];
+      if (!store || !owns(who, store)) throw new HttpError(404, 'not-found', 'No such store.');
+      const p = (store as Store).day?.players?.find((x) => x.id === playerId);
+      if (!p) throw new HttpError(404, 'not-found', 'That player isn’t on this store’s list.');
+      if (!p.phone) throw new HttpError(404, 'no-number', 'There is no number on the list for this player.');
+      if (who.role !== 'super') {
+        if (!store.day.checkIn?.[playerId]) throw new HttpError(409, 'not-checked-in', 'Numbers are shown for checked-in players only — check them in first.');
+        const used = (phoneViewsSince.get(who.principal, now() - 3600000) as { n: number }).n;
+        if (used >= maxPhoneViewsPerHour) throw new HttpError(429, 'too-many', 'That’s a lot of numbers in an hour — ask HQ if you need more.');
+        addPhoneView.run(now(), who.principal, who.name, storeId, playerId, p.name);
+        log('info', 'phone-viewed', { principal: who.principal, store: storeId, player: playerId });
+      }
+      return send(res, 200, { phone: p.phone });
+    }
+
+    // HQ: who looked at which number, newest first.
+    if (route === 'GET /api/phone-views') {
+      if (who.role !== 'super') throw new HttpError(403, 'forbidden', 'HQ only.');
+      return send(res, 200, { views: listPhoneViews.all(1000) });
     }
 
     if (route === 'POST /api/steam/otp-request' || route === 'POST /api/steam/otp-dismiss') {

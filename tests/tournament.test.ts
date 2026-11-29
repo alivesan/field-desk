@@ -1010,3 +1010,62 @@ test('bracket shape, open-slot cap and time estimate', () => {
   assert.deepEqual([2, 5, 6, 10, 12, 16, 17].map(maxOpenSlots), [2, 3, 2, 6, 4, 16, 15]);
   assert.equal(maxOpenSlots(1), 0);
 });
+
+test('a late tap from another device never overrides what happened meanwhile (from / winner on finish and undo)', () => {
+  // A cancels a live match offline; B records the result first → A's cancel is refused, the result stays.
+  let s = loaded(4);
+  const m1 = m(s, 0, 0).id;
+  s = run(s, { type: 'match.start', base: dayVersion(s), matchId: m1, station: 1 });
+  const done = run(s, { type: 'match.finish', base: dayVersion(s), matchId: m1, winner: 'p1', score: '2-1', from: 'live' });
+  rejects(() => run(done, { type: 'match.undo', base: dayVersion(s), matchId: m1, from: 'live' }), 'conflict', /changed on another device — it already has a result — Player 1 won/);
+  // A walkover tapped while it was waiting lands after it was called → refused, the match plays on.
+  const waiting = loaded(4);
+  const w1 = m(waiting, 0, 0).id;
+  const called = run(waiting, { type: 'match.start', base: dayVersion(waiting), matchId: w1, station: 1 });
+  rejects(() => run(called, { type: 'match.finish', base: dayVersion(waiting), matchId: w1, winner: 'p4', walkover: true, from: 'pending' }), 'conflict', /being played on station 1/);
+  // An undo of "P1 won" after it was already corrected to P4 → refused; the correction stays.
+  const corrected = run(run(run(done, { type: 'match.undo', base: dayVersion(done), matchId: m1, from: 'done', winner: 'p1' }), { type: 'match.start', base: 0, matchId: m1, station: 1 }), { type: 'match.finish', base: 0, matchId: m1, winner: 'p4', from: 'live' });
+  rejects(() => run(corrected, { type: 'match.undo', base: dayVersion(done), matchId: m1, from: 'done', winner: 'p1' }), 'conflict', /Player 4 won/);
+  assert.equal(run(corrected, { type: 'match.undo', base: dayVersion(corrected), matchId: m1, from: 'done', winner: 'p4' }).day.matches.find((x) => x.id === m1)!.status, 'pending');
+  // Commands from an older app (no `from`) keep working.
+  assert.equal(byId(run(done, { type: 'match.undo', base: dayVersion(done), matchId: m1 }), m1).status, 'pending');
+  rejects(() => validateCommand({ type: 'match.undo', base: 0, matchId: m1, from: 'pending' }), 'invalid');
+  rejects(() => validateCommand({ type: 'toString', base: 0 }), 'invalid', /unknown command type/);
+});
+
+test('double no-show: both out, nobody goes through on paper; the next opponent gets a bye; undo puts it all back', () => {
+  // 8 players: M1 p1–p8, M2 p4–p5 … Only M1's players and p4 / p5 matter here.
+  let s = loaded(8);
+  const r0 = s.day.matches.filter((x) => x.round === 0).sort((x, y) => x.index - y.index);
+  const [m1, m2] = r0;
+  const absent = (st: Store, ids: (string | null)[]) => ({ ...st, day: { ...st.day, checkIn: Object.fromEntries(Object.entries(st.day.checkIn).filter(([p]) => !ids.includes(p))) } });
+  s = absent(s, [m2.a, m2.b]);
+  // refused while one of them is here — that one wins by walkover instead
+  rejects(() => run(s, { type: 'match.noshow', base: dayVersion(s), matchId: m1.id }, asAdmin()), 'conflict', /checked in/);
+  const ns = run(s, { type: 'match.noshow', base: dayVersion(s), matchId: m2.id }, asAdmin());
+  assert.deepEqual([byId(ns, m2.id).status, byId(ns, m2.id).winner, byId(ns, m2.id).noShow], ['done', null, true]);
+  const semi = nextOf(byId(ns, m1.id), ns.day.matches)!;
+  assert.deepEqual([semi.a, semi.b, semi.status], [null, null, 'pending'], 'waits for M1');
+  // M1 is played → its winner gets the bye through the quarterfinal slot M2 fed
+  let p = run(ns, { type: 'match.start', base: 0, matchId: m1.id, station: 1 });
+  p = run(p, { type: 'match.finish', base: 0, matchId: m1.id, winner: m1.a! });
+  const q = byId(p, semi.id);
+  assert.deepEqual([q.status, q.bye, q.winner], ['done', true, m1.a], 'the opponent goes through on a bye');
+  assert.equal(nextOf(q, p.day.matches)!.a, m1.a, 'and is waiting in the next round');
+  // undo M1's result is still allowed (the bye just follows), and puts the bye back to waiting
+  const u = run(p, { type: 'match.undo', base: 0, matchId: m1.id, from: 'done', winner: m1.a! });
+  assert.deepEqual([byId(u, semi.id).status, byId(u, semi.id).bye, byId(u, semi.id).a], ['pending', undefined, null]);
+  // undo the no-show itself: M2 is a normal waiting match again, and the slot it feeds takes its result
+  const back = run(p, { type: 'match.undo', base: 0, matchId: m2.id, from: 'done' });
+  assert.deepEqual([byId(back, m2.id).status, byId(back, m2.id).noShow, byId(back, semi.id).status, byId(back, semi.id).a], ['pending', undefined, 'pending', m1.a]);
+  // both sides of a later match gone → that match has nobody either, and it passes on
+  const fresh = loaded(8);
+  const [t1, t2] = fresh.day.matches.filter((x) => x.round === 0).sort((x, y) => x.index - y.index);
+  let two = absent(fresh, [t1.a, t1.b, t2.a, t2.b]);
+  two = run(two, { type: 'match.noshow', base: 0, matchId: t1.id });
+  two = run(two, { type: 'match.noshow', base: 0, matchId: t2.id });
+  const empty = nextOf(byId(two, t1.id), two.day.matches)!;
+  assert.deepEqual([empty.status, empty.winner, empty.bye], ['done', null, true]);
+  assert.equal(currentRound(two.day.matches), 0, 'the round continues with the other matches');
+  rejects(() => validateCommand({ type: 'match.noshow', base: 0 }), 'invalid');
+});

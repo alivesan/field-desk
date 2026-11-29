@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react';
 import { canUndo, currentRound, matchNo, matchTitle, roundCount, roundName } from '../lib/bracket.ts';
 import type { Command } from '../lib/commands.ts';
 import { onSpotByPlayer } from '../lib/onspot.ts';
-import { feederOf, KIND_INFO, lateArrivals, matchState, playedFor, stationSlots, telFor, undoBlockedBy, type MatchKind } from '../lib/day-ui.ts';
+import { feederOf, KIND_INFO, lateArrivals, matchState, neitherCameQuestion, playedFor, stationSlots, telFor, undoBlockedBy, type MatchKind } from '../lib/day-ui.ts';
 import type { PendingWork } from '../lib/db.ts';
 import type { Match, MatchDay } from '../lib/types.ts';
 import { cx, fmtTime, minutesSince } from '../lib/util.ts';
@@ -145,11 +145,14 @@ function MatchBody({ m, day, names, igns, hq, cmds, pendingText, onCheckIn, onCl
   const call = (station: number) => act({ type: 'match.start', base: cmds.base, matchId: m.id, station }) && tap();
   const finish = (winner: string, opts: { walkover?: boolean; score?: string } = {}) => {
     const s = opts.score?.trim();
-    if (act({ type: 'match.finish', base: cmds.base, matchId: m.id, winner, ...(s ? { score: s } : {}), ...(opts.walkover ? { walkover: true } : {}) })) success();
+    if (act({ type: 'match.finish', base: cmds.base, matchId: m.id, winner, ...(s ? { score: s } : {}), ...(opts.walkover ? { walkover: true } : {}), ...(m.status !== 'done' ? { from: m.status } : {}) })) success();
   };
   const undo = async () => {
     const live = m.status === 'live';
-    if (await askConfirm(live ? `Cancel ${no(m)} and send it back to the queue?` : `Undo the result of ${no(m)}? The score is cleared too.`, { ok: live ? 'Cancel match' : 'Undo result', danger: true })) act({ type: 'match.undo', base: cmds.base, matchId: m.id });
+    if (await askConfirm(live ? `Cancel ${no(m)} and send it back to the queue?` : `Undo the result of ${no(m)}? The score is cleared too.`, { ok: live ? 'Cancel match' : 'Undo result', danger: true })) act({ type: 'match.undo', base: cmds.base, matchId: m.id, ...(m.status === 'done' ? { from: 'done' as const, ...(m.winner ? { winner: m.winner } : {}) } : m.status === 'live' ? { from: 'live' as const } : {}) });
+  };
+  const neitherCame = async () => {
+    if (await askConfirm(neitherCameQuestion(m, names), { ok: 'Both out' })) act({ type: 'match.noshow', base: cmds.base, matchId: m.id }) && success();
   };
   const walkoverTo = async (winner: string, absent: string, left = false) => {
     const q = left ? `${names[absent]} checked in but isn’t here to play? ${names[winner]} wins by walkover.` : `${names[absent]} didn’t come? ${names[winner]} wins by walkover — ${names[absent]} stays “not checked in”.`;
@@ -168,7 +171,7 @@ function MatchBody({ m, day, names, igns, hq, cmds, pendingText, onCheckIn, onCl
           <strong>{names[id]}</strong>
           {igns[id] && <small className="ign">{igns[id]}</small>}
           <span className="label">
-            {done ? (m.winner === id ? '■ Won' : 'Lost') : here ? `✓ Here · ${fmtTime(day.checkIn[id])}` : '○ Not here'}
+            {done ? (m.noShow ? '○ Didn’t come' : m.winner === id ? '■ Won' : 'Lost') : here ? `✓ Here · ${fmtTime(day.checkIn[id])}` : '○ Not here'}
           </span>
         </div>
       );
@@ -176,7 +179,7 @@ function MatchBody({ m, day, names, igns, hq, cmds, pendingText, onCheckIn, onCl
     const f = feederOf(m, side, all);
     return (
       <div className="sheet-player tbd">
-        <strong>{m.bye ? 'Bye' : f ? `Winner of ${no(f)}` : 'To be decided'}</strong>
+        <strong>{f?.status === 'done' && !f.winner ? 'No one — both out' : m.bye ? 'Bye' : f ? `Winner of ${no(f)}` : 'To be decided'}</strong>
         <span className="label">{f && f.status === 'live' ? `${no(f)} is live` : f ? `${no(f)} not finished` : ' '}</span>
       </div>
     );
@@ -301,7 +304,14 @@ function MatchBody({ m, day, names, igns, hq, cmds, pendingText, onCheckIn, onCl
             {st.kind === 'one-missing' ? (
               <NoShow m={m} names={names} onWalkover={walkoverTo} absent={st.missing[0]} />
             ) : (
-              <p className="hint">If one of them is here, check that one in — then you can give them the win by walkover. Don’t check in someone who isn’t here.</p>
+              <>
+                <div className="sheet-noshow">
+                  <button className="btn ghost block" onClick={() => void neitherCame()}>
+                    Neither came — both out
+                  </button>
+                </div>
+                <p className="hint">If one of them is here, check that one in — then they win by walkover. Don’t check in someone who isn’t here.</p>
+              </>
             )}
           </>
         )}

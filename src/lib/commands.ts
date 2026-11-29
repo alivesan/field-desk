@@ -49,7 +49,7 @@ function toornamentList(list: unknown, min: number) {
 export function validateCommand(input: unknown): Command {
   const c = input as Record<string, unknown> | null;
   if (!c || typeof c !== 'object' || Array.isArray(c)) throw new CommandError('invalid', 'command must be an object');
-  if (typeof c.type !== 'string' || !(c.type in COMMAND_ROLES)) throw new CommandError('invalid', 'unknown command type');
+  if (typeof c.type !== 'string' || !Object.hasOwn(COMMAND_ROLES, c.type)) throw new CommandError('invalid', 'unknown command type');
   if (!Number.isInteger(c.base) || (c.base as number) < 0) throw new CommandError('invalid', 'command.base must be the tournament/submission version the device saw');
   const str = (k: string) => {
     if (typeof c[k] !== 'string' || !(c[k] as string).length || (c[k] as string).length > 200) throw new CommandError('invalid', `${k} must be a string`);
@@ -67,9 +67,15 @@ export function validateCommand(input: unknown): Command {
       str('winner');
       if (c.score !== undefined && (typeof c.score !== 'string' || c.score.length > 40)) throw new CommandError('invalid', 'score must be short text');
       if (c.walkover !== undefined && typeof c.walkover !== 'boolean') throw new CommandError('invalid', 'walkover must be true/false');
+      if (c.from !== undefined && c.from !== 'pending' && c.from !== 'live') throw new CommandError('invalid', 'from must be "pending" or "live"');
+      break;
+    case 'match.noshow':
+      str('matchId');
       break;
     case 'match.undo':
       str('matchId');
+      if (c.from !== undefined && c.from !== 'live' && c.from !== 'done') throw new CommandError('invalid', 'from must be "live" or "done"');
+      if (c.winner !== undefined) str('winner');
       break;
     case 'bracket.place':
       str('matchId');

@@ -233,14 +233,32 @@ export function resolve(input: Match[]): { matches: Match[]; disturbed: Match[] 
         if (!!x.a !== !!x.b && x.status === 'pending' && !x.open) Object.assign(x, { winner: x.a ?? x.b, status: 'done', bye: true });
         continue;
       }
-      const a = at.get(`${r - 1}:${x.index * 2}`)?.winner ?? null;
-      const b = at.get(`${r - 1}:${x.index * 2 + 1}`)?.winner ?? null;
-      if (a === x.a && b === x.b) continue;
-      if (x.status !== 'pending') {
+      const fa = at.get(`${r - 1}:${x.index * 2}`);
+      const fb = at.get(`${r - 1}:${x.index * 2 + 1}`);
+      const a = fa?.winner ?? null;
+      const b = fb?.winner ?? null;
+      // Nobody comes out of a feeder that is done with no winner (a double no-show, or a match that got nobody from both sides).
+      const gone = (f?: Match) => !!f && f.status === 'done' && !f.winner;
+      const passOn: Partial<Match> | null =
+        gone(fa) && gone(fb) ? { a: null, b: null, winner: null, status: 'done', bye: true } : (gone(fa) && b) || (gone(fb) && a) ? { a, b, winner: a ?? b, status: 'done', bye: true } : null;
+      const auto = !!x.bye; // a later-round bye is always one of these: it follows its feeders
+      if (passOn) {
+        if (auto && x.a === passOn.a && x.b === passOn.b && x.winner === passOn.winner) continue;
+        if (x.status !== 'pending' && !auto) {
+          disturbed.push(x);
+          continue;
+        }
+        Object.assign(x, passOn);
+        continue;
+      }
+      if (a === x.a && b === x.b && !auto) continue;
+      if (x.status !== 'pending' && !auto) {
         disturbed.push(x);
         continue;
       }
-      Object.assign(x, { a, b });
+      // An ordinary pending match (again): a bye whose no-show was undone goes back to waiting on its feeders.
+      delete x.bye;
+      Object.assign(x, { a, b, winner: null, status: 'pending' });
     }
   }
   return { matches: m, disturbed };
@@ -267,10 +285,19 @@ export function nextOf(m: Match, all: Match[]) {
   return all.find((x) => x.round === m.round + 1 && x.index === Math.floor(m.index / 2));
 }
 
+/**
+ * The match a result has already fed into and that has started or been played — what blocks undoing it. A later-round bye
+ * (from a double no-show) is looked through: it simply follows its feeders, so the match after it is the one that counts.
+ */
+export function startedAfter(m: Match, all: Match[]): Match | null {
+  let n = nextOf(m, all);
+  while (n && n.bye && n.round > 0) n = nextOf(n, all);
+  return n && n.status !== 'pending' ? n : null;
+}
+
 /** Undo a result / cancel a live match — allowed only while the follow-on match hasn't started. */
 export function canUndo(m: Match, all: Match[]) {
-  const n = nextOf(m, all);
-  return m.status !== 'pending' && !m.bye && (m.status === 'live' || !n || n.status === 'pending');
+  return m.status !== 'pending' && !m.bye && (m.status === 'live' || !startedAfter(m, all));
 }
 
 /* ---------- the call queue ---------- */

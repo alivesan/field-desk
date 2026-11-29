@@ -19,7 +19,7 @@
  */
 import type { Match, MatchDay, OnSpotEntry, Player, Store, WinnerDetails, Winners } from './types.ts';
 import { CommandError, type Command, type CommandContext, type Role } from './command-types.ts';
-import { buildBracket, isPow2, matchNo, maxOpenSlots, nextOf, reopened, resolve, roundCount } from './bracket.ts';
+import { buildBracket, isPow2, matchNo, maxOpenSlots, nextOf, reopened, resolve, roundCount, startedAfter } from './bracket.ts';
 import { onSpotPlayer } from './onspot.ts';
 import { cleanIgn, isPhone, MAX_IGN, normalizePhone, playerIdFor } from './phone.ts';
 import { cleanWinnerInput, finalOf, finalResult } from './winnerInput.ts';
@@ -38,6 +38,7 @@ export const TOURNAMENT_COMMANDS: Record<string, Role[]> = {
   'match.start': ['super', 'admin'],
   'match.finish': ['super', 'admin'],
   'match.undo': ['super', 'admin'],
+  'match.noshow': ['super', 'admin'], // neither player came: both out, the next opponent gets a bye
   // Walk-ins: the desk registers them (they join the list, checked in); HQ ticks them off once on Toornament.
   'players.onspot': ['super', 'admin'],
   'onspot.mark': ['super'],
@@ -111,7 +112,10 @@ export function tournamentCommand(store: Store, cmd: Command, ctx: CommandContex
       next = finish(day, cmd, ctx);
       break;
     case 'match.undo':
-      next = undo(day, cmd.matchId);
+      next = undo(day, cmd);
+      break;
+    case 'match.noshow':
+      next = noShow(day, cmd.matchId, ctx);
       break;
     case 'players.onspot':
       next = onSpot(day, cmd, ctx);
@@ -371,7 +375,7 @@ function onSpot(day: MatchDay, cmd: Extract<Command, { type: 'players.onspot' }>
 
   // Same id as an HQ or Toornament import of this person would give, so a later import keeps the check-in.
   const ids = new Set(day.players.map((p) => p.id));
-  const base = playerIdFor(phone || undefined, name);
+  const base = playerIdFor(phone || undefined, name, ctx.event.playerSalt);
   let id = base;
   for (let n = 2; ids.has(id); n++) id = `${base}-${n}`;
   const seed = day.players.reduce((max, p) => Math.max(max, p.seed), 0) + 1;
@@ -515,8 +519,11 @@ function setWinners(day: MatchDay, cmd: Extract<Command, { type: 'winners.set' }
   if (!w.ok) throw invalid(w.error);
   const r = cleanWinnerInput(cmd.runnerUp, 'Runner-up');
   if (!r.ok) throw invalid(r.error);
+  // A phone left empty is the one on the player list: the desk's phone doesn't hold full numbers (Show number), the server does.
+  const listPhone = (id: string) => day.players.find((p) => p.id === id)?.phone;
   const winner: WinnerDetails = { playerId: result.winner, ...w.value };
   const runnerUp: WinnerDetails = { playerId: result.runnerUp, ...r.value };
+  for (const d of [winner, runnerUp]) if (!d.phone && listPhone(d.playerId)) d.phone = listPhone(d.playerId);
   const winners: Winners = { winner, runnerUp, finalMatchId: final.id, at: day.winners?.at ?? ctx.now, updatedAt: ctx.now, by: ctx.actor.name };
   return { ...day, winners };
 }
@@ -689,6 +696,7 @@ function finish(day: MatchDay, cmd: Extract<Command, { type: 'match.finish' }>, 
   const m = find(day, cmd.matchId);
   const L = label(day, m);
   if (m.status === 'done') throw conflict(`${L} already has a result${m.winner ? ` — ${who(day, m.winner)} won` : ''}. Undo it first to correct it.`);
+  if (cmd.from && m.status !== cmd.from) throw movedOn(day, m);
   if (!m.a || !m.b) throw conflict(`${L} is still waiting on an earlier result.`);
   if (cmd.winner !== m.a && cmd.winner !== m.b) throw conflict(`${who(day, cmd.winner)} isn’t playing in ${L} (${pairing(day, m)}).`);
   const score = typeof cmd.score === 'string' ? cmd.score.trim() : '';
@@ -704,16 +712,43 @@ function finish(day: MatchDay, cmd: Extract<Command, { type: 'match.finish' }>, 
   return withMatch(day, done);
 }
 
+/* ---------- match.noshow ---------- */
+
+/**
+ * Neither player came. Nobody is pushed through on paper: the match is done with no winner (`noShow`), and resolve() gives
+ * whoever they'd have met next a bye. Only while it waits, with both players known and neither checked in — someone who is
+ * here wins by walkover instead. Undo (match.undo) takes it back while the follow-on match hasn't started.
+ */
+function noShow(day: MatchDay, matchId: string, ctx: CommandContext): MatchDay {
+  const m = find(day, matchId);
+  const L = label(day, m);
+  if (m.bye || m.open) throw conflict(`${L} isn’t a match between two players.`);
+  if (m.status === 'live') throw conflict(`${L} is being played on station ${m.station}.`);
+  if (m.status === 'done') throw conflict(`${L} already has a result${m.winner ? ` — ${who(day, m.winner)} won` : ''}.`);
+  if (!m.a || !m.b) throw conflict(`${L} is still waiting on an earlier result.`);
+  const here = [m.a, m.b].filter((p) => day.checkIn[p]);
+  if (here.length) throw conflict(`${here.map((p) => who(day, p)).join(' and ')} ${here.length === 1 ? 'is' : 'are'} checked in — ${here.length === 1 ? 'they win by walkover instead' : 'call the match or give a walkover'}.`);
+  return withMatch(day, { ...reopened(m), status: 'done', winner: null, noShow: true, endedAt: ctx.now });
+}
+
 /* ---------- match.undo ---------- */
 
-function undo(day: MatchDay, matchId: string): MatchDay {
-  const m = find(day, matchId);
+/** The match isn't in the state the device saw when the admin tapped (another device got there first): refuse, never override. */
+function movedOn(day: MatchDay, m: Match) {
+  const now = m.status === 'live' ? `it’s being played on station ${m.station}` : m.status === 'done' ? `it already has a result${m.winner ? ` — ${who(day, m.winner)} won` : ''}` : 'it’s back in the queue';
+  return conflict(`${label(day, m)} changed on another device — ${now}. Nothing was changed; check it and try again.`);
+}
+
+function undo(day: MatchDay, cmd: Extract<Command, { type: 'match.undo' }>): MatchDay {
+  const m = find(day, cmd.matchId);
   const L = label(day, m);
   if (m.bye) throw conflict(`${L} is a bye — there's nothing to undo.`);
   if (m.status === 'pending') throw conflict(`${L} has no result to undo — it may already have been undone on another device.`);
+  // A cancel tapped on a live match must not erase the result someone recorded since; an undo must not erase a corrected result.
+  if (cmd.from && (m.status !== cmd.from || (cmd.from === 'done' && cmd.winner && m.winner !== cmd.winner))) throw movedOn(day, m);
   if (m.status === 'done') {
-    const n = nextOf(m, day.matches);
-    if (n && n.status !== 'pending') throw conflict(`${label(day, n)} (${pairing(day, n)}) has already ${n.status === 'live' ? 'started' : 'been played'} — undo that first.`);
+    const n = startedAfter(m, day.matches);
+    if (n) throw conflict(`${label(day, n)} (${pairing(day, n)}) has already ${n.status === 'live' ? 'started' : 'been played'} — undo that first.`);
   }
   // Score, walkover and times always go (audit F16): a replay must not inherit the old result.
   return withMatch(day, reopened(m));

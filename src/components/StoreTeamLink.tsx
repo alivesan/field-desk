@@ -19,7 +19,7 @@ export function StoreTeamLink({ store }: { store: Store }) {
   const code = store.access?.code;
   const link = code ? adminLink(code) : '';
 
-  // Codes are 4 characters across admins and stores alike, so pick one nobody has (the server checks too).
+  // Codes are shared across admins and stores alike, so pick one nobody has (the server checks too).
   const setCode = (on: boolean) =>
     update((d) => {
       const s = d.stores[store.id];

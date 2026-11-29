@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { prettyPhone } from '../lib/onspot.ts';
 import { isSelf } from '../lib/checkin.ts';
-import { numberAccess, phoneTail, telFor } from '../lib/day-ui.ts';
+import { numberAccess, phoneTail, telFor, telHref } from '../lib/day-ui.ts';
+import { useRevealed } from '../lib/reveal.ts';
 import type { MatchDay, OnSpotEntry, Player } from '../lib/types.ts';
 import { cx, fmtTime } from '../lib/util.ts';
 import { PlayerEditForm, type PlayerEdit } from './PlayerEditForm.tsx';
@@ -15,6 +16,7 @@ import { Sheet } from './Sheet.tsx';
  * (and set the in-game name) — the server decides, this just doesn’t offer the rest.
  */
 export function PlayerSheet({
+  storeId,
   player,
   day,
   hq,
@@ -23,6 +25,7 @@ export function PlayerSheet({
   onSave,
   onClose,
 }: {
+  storeId: string;
   player: Player | null;
   day: MatchDay;
   hq: boolean;
@@ -38,6 +41,8 @@ export function PlayerSheet({
   const access = p ? numberAccess(p, !!at, hq) : 'none';
   const tel = p ? telFor(p, !!at, hq) : null;
   const tail = p ? phoneTail(p) : '';
+  const shown = useRevealed(storeId, access === 'ask' ? p?.id : undefined);
+  const shownTel = shown.phone ? telHref(shown.phone) : null;
   return (
     <Sheet open={!!p} onClose={onClose} label={p ? `${p.name} — contact` : 'Player'}>
       {p && (
@@ -100,12 +105,29 @@ export function PlayerSheet({
                   </button>
                 </>
               )}
-              {access === 'loading' && (
-                <p className="sheet-locked" role="status">
-                  <strong>Getting the number…</strong>
-                  <span>It appears once the server has the check-in.</span>
-                </p>
-              )}
+              {access === 'ask' &&
+                (shown.phone ? (
+                  shownTel ? (
+                    <a className="btn accent call" href={shownTel}>
+                      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                        <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />
+                      </svg>
+                      <span className="call-main">
+                        <strong>Call</strong>
+                        <span>{prettyPhone(shown.phone)}</span>
+                      </span>
+                    </a>
+                  ) : (
+                    <p className="sheet-nophone">The number on the list ({shown.phone}) can’t be dialled.</p>
+                  )
+                ) : (
+                  <>
+                    <button className="btn accent block" disabled={shown.busy} onClick={() => void shown.reveal()}>
+                      {shown.busy ? 'Getting the number…' : `Show number${tail ? ` · ends ${tail}` : ''}`}
+                    </button>
+                    <p className="hint">{shown.error ?? 'HQ can see who looked up which number.'}</p>
+                  </>
+                ))}
               {access === 'none' && <p className="sheet-nophone">No number on the list.</p>}
 
               <div className="sheet-buttons">

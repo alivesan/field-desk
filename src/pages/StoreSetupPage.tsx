@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { discardWork, sendCommand, useApp, usePendingWork, useSync } from '../lib/db.ts';
 import { applyCommand, dayVersion, type Command, type CommandContext } from '../lib/commands.ts';
 import { matchNo, roundCount, roundName } from '../lib/bracket.ts';
-import { cleanIgn, isPhone, MAX_IGN, normalizePhone, playerIdFor } from '../lib/phone.ts';
+import { cleanIgn, isPhone, MAX_IGN, normalizePhone, playerIdFor, sharedPlayerId } from '../lib/phone.ts';
 import { storeFinished } from '../lib/done.ts';
 import { storeDate } from '../lib/recce.ts';
 import type { Match, MatchDay, OnSpotEntry, Player, Store, TournamentEvent } from '../lib/types.ts';
@@ -227,7 +227,7 @@ function PlayersStep({ store, event, campaign, onNext }: { store: Store; event: 
     if (how === 'replace' && ask) list = players.filter((p) => p.id !== ask.existing.id);
     if (how === 'both' && ask?.kind === 'name') nm = `${n} (2)`;
     const shared = how === 'both' && ask?.kind === 'phone';
-    const p: Player = { id: shared ? playerIdFor(undefined, `${digits} ${nm}`) : playerIdFor(digits || undefined, nm), name: nm, seed: list.length + 1 };
+    const p: Player = { id: shared ? sharedPlayerId(digits, nm, event?.playerSalt) : playerIdFor(digits || undefined, nm, event?.playerSalt), name: nm, seed: list.length + 1 };
     if (digits) p.phone = digits;
     const tag = cleanIgn(ign).slice(0, MAX_IGN);
     if (tag && tag.toLowerCase() !== nm.toLowerCase()) p.ign = tag;

@@ -32,7 +32,7 @@ test('an admin registers a walk-in: checked in, recorded, bracket untouched — 
     assert.equal(r.status, 200, JSON.stringify(r.body));
     let d = await day(admin);
     const ravi = d.players.find((p: { name: string }) => p.name === 'Ravi K.');
-    assert.deepEqual({ seed: ravi.seed, phone: ravi.phone, ign: ravi.ign }, { seed: 3, phone: '9820055555', ign: 'RaviOP' });
+    assert.deepEqual({ seed: ravi.seed, phone: ravi.phone, phoneEnd: ravi.phoneEnd, ign: ravi.ign }, { seed: 3, phone: undefined, phoneEnd: '5555', ign: 'RaviOP' }, 'the desk keeps only the last 4 (Show number for the rest)');
     assert.ok(d.checkIn[ravi.id]);
     assert.equal(d.checkInSource[ravi.id], 'staff');
     assert.equal(d.onSpot.length, 1);
@@ -174,10 +174,11 @@ test('players.edit: the desk gives a no-number player a number and still only se
     assert.equal(byHq.status, 200, JSON.stringify(byHq.body));
     assert.equal((await day()).players.find((p: { id: string }) => p.id === 'p2').name, 'Bilal K.');
 
-    // checked in, the admin sees the whole number
+    // checked in, the admin can ask for the whole number (Show number)
     const ci = await t.json('/api/batch', { method: 'POST', cookie: admin, body: { id: 'ci-edit-000001', ops: [{ k: 'stores', id: 's1', p: ['day', 'checkIn', 'p2'], v: '2026-10-24T09:00:00.000Z' }] } });
     assert.equal(ci.status, 200, JSON.stringify(ci.body));
-    assert.equal((await day(admin)).players.find((p: { id: string }) => p.id === 'p2').phone, '9820044444');
+    assert.equal((await day(admin)).players.find((p: { id: string }) => p.id === 'p2').phone, undefined);
+    assert.equal((await t.json('/api/store/phone', { method: 'POST', cookie: admin, body: { storeId: 's1', playerId: 'p2' } })).body.phone, '9820044444');
   } finally {
     await t.close();
   }

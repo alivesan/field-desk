@@ -44,7 +44,7 @@ export function AccessGate() {
         <div className="mast-mark">Field Desk</div>
         {signedOut && <p className="gate-note">You’re signed out on this device.</p>}
         <h1>{hq ? 'HQ sign-in.' : 'Open your link from HQ.'}</h1>
-        <p className="deck">{hq ? 'For the super admin only.' : 'Open your store’s link, or type its 4-character code.'}</p>
+        <p className="deck">{hq ? 'For the super admin only.' : 'Open your store’s link, or type its code.'}</p>
         <label className="field">
           <span className="label">{hq ? 'HQ code' : 'Your code'}</span>
           {hq ? (
@@ -57,15 +57,15 @@ export function AccessGate() {
               autoCapitalize="characters"
               autoComplete="one-time-code"
               spellCheck={false}
-              maxLength={4}
-              placeholder="····"
+              maxLength={6}
+              placeholder="······"
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
             />
           )}
         </label>
         {error && <p className="hint warn">{error}</p>}
-        <button className="btn accent block" disabled={(hq ? !code.trim() : code.length !== 4) || busy}>
+        <button className="btn accent block" disabled={(hq ? !code.trim() : code.length !== 6 && code.length !== 4) || busy}>
           {busy ? 'Checking…' : 'Continue'}
         </button>
       </form>
@@ -422,8 +422,15 @@ interface ToastItem {
   tone: ToastTone;
   icon: ReactNode;
   leaving: boolean;
+  action?: ToastAction;
+}
+/** One button on the toast ("Undo"): runs once, then the toast goes. */
+export interface ToastAction {
+  label: string;
+  run: () => void;
 }
 const TOAST_MS = 3000;
+const TOAST_ACTION_MS = 8000; // long enough to notice a wrong tap and reach the button
 const TOAST_EXIT_MS = 200;
 const TOAST_MAX = 3;
 const TOAST_ICON: Record<ToastTone, string> = { ok: '✓', warn: '!', accent: '•' };
@@ -449,20 +456,21 @@ function toastLeave(id: number) {
 }
 
 /** A short, self-dismissing message. The same text shown again just restarts its timer. */
-export function toast(message: string, opts: { tone?: ToastTone; icon?: ReactNode } = {}) {
+export function toast(message: string, opts: { tone?: ToastTone; icon?: ReactNode; action?: ToastAction } = {}) {
   const tone = opts.tone ?? 'ok';
   const icon = opts.icon ?? TOAST_ICON[tone];
-  const same = toasts.find((t) => t.message === message && t.tone === tone && !t.leaving);
+  const ms = opts.action ? TOAST_ACTION_MS : TOAST_MS;
+  const same = toasts.find((t) => t.message === message && t.tone === tone && !t.leaving && !t.action && !opts.action);
   if (same) {
     clearTimeout(toastTimers.get(same.id));
-    toastTimers.set(same.id, setTimeout(() => toastLeave(same.id), TOAST_MS));
+    toastTimers.set(same.id, setTimeout(() => toastLeave(same.id), ms));
     return;
   }
   const id = ++toastSeq;
-  toasts = [...toasts, { id, message, tone, icon, leaving: false }];
+  toasts = [...toasts, { id, message, tone, icon, leaving: false, ...(opts.action ? { action: opts.action } : {}) }];
   for (const old of toasts.slice(0, Math.max(0, toasts.length - TOAST_MAX))) toastEnd(old.id); // oldest go first
   toastChanged();
-  toastTimers.set(id, setTimeout(() => toastLeave(id), TOAST_MS));
+  toastTimers.set(id, setTimeout(() => toastLeave(id), ms));
 }
 
 export function ToastHost() {
@@ -483,14 +491,34 @@ export function ToastHost() {
   }, [list]);
   return (
     <div ref={host} {...{ popover: 'manual' }} className="toasts" role="status" aria-live="polite" aria-relevant="additions">
-      {list.map((t) => (
-        <button key={t.id} type="button" className={cx('toast', t.tone, t.leaving && 'leaving')} onClick={() => toastLeave(t.id)}>
-          <span className="toast-icon" aria-hidden>
-            {t.icon}
-          </span>
-          <span className="toast-text">{t.message}</span>
-        </button>
-      ))}
+      {list.map((t) =>
+        t.action ? (
+          <div key={t.id} className={cx('toast', 'has-action', t.tone, t.leaving && 'leaving')}>
+            <span className="toast-icon" aria-hidden>
+              {t.icon}
+            </span>
+            <span className="toast-text">{t.message}</span>
+            <button
+              type="button"
+              className="toast-action"
+              disabled={t.leaving}
+              onClick={() => {
+                toastLeave(t.id);
+                t.action!.run();
+              }}
+            >
+              {t.action.label}
+            </button>
+          </div>
+        ) : (
+          <button key={t.id} type="button" className={cx('toast', t.tone, t.leaving && 'leaving')} onClick={() => toastLeave(t.id)}>
+            <span className="toast-icon" aria-hidden>
+              {t.icon}
+            </span>
+            <span className="toast-text">{t.message}</span>
+          </button>
+        ),
+      )}
     </div>
   );
 }

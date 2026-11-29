@@ -62,9 +62,23 @@ test('admins see a player’s full number only after check-in; before that just 
     const r = await t.json('/api/batch', { method: 'POST', cookie: admin, body: { id: 'checkin-p1', ops: [{ k: 'stores', id: 's1', p: ['day', 'checkIn', 'p1'], v: '2026-10-24T06:00:00.000Z' }] } });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     s = await store(admin);
-    assert.equal(s.day.players[0].phone, '9820011111', 'checked in → the admin can call them');
-    assert.equal(s.day.players[0].phoneEnd, undefined);
-    assert.equal(s.day.players[1].phone, undefined);
+    assert.equal(s.day.players[0].phone, undefined, 'checked in → still only the last 4 in the state: Show number asks for it');
+    assert.equal(s.day.players[0].phoneEnd, '1111');
+    assert.doesNotMatch(JSON.stringify(s), /9820011111|9820022222/);
+    // Show number: only for a checked-in player, logged for HQ, capped per hour
+    const show = (pid: string, cookie = admin) => t.json('/api/store/phone', { method: 'POST', cookie, body: { storeId: 's1', playerId: pid } });
+    const one = await show('p1');
+    assert.deepEqual([one.status, one.body.phone], [200, '9820011111']);
+    assert.equal((await show('p2')).status, 409, 'not checked in → no number');
+    assert.equal((await show('nobody')).status, 404);
+    const other = await t.login('BBB3');
+    assert.equal((await show('p1', other)).status, 404, 'another store’s admin gets nothing');
+    const log = await t.json('/api/phone-views', { cookie: hq });
+    assert.equal(log.status, 200);
+    assert.deepEqual(log.body.views.map((v: any) => [v.storeId, v.playerId, v.playerName]), [['s1', 'p1', 'Asha Rao']]);
+    assert.equal((await t.json('/api/phone-views', { cookie: admin })).status, 403, 'the log is HQ’s');
+    assert.equal((await show('p1', hq)).body.phone, '9820011111', 'HQ may ask too…');
+    assert.equal((await t.json('/api/phone-views', { cookie: hq })).body.views.length, 1, '…and isn’t logged');
 
     const h = await store(hq);
     assert.equal(h.day.players[1].phone, '9820022222', 'HQ always sees numbers');
@@ -106,7 +120,7 @@ function openStream(t: TestServer, cookie: string) {
   return { connected, msgs, until, close: () => req.destroy() };
 }
 
-test('the live stream gives admins the same filtered copy: no phones before check-in, the number right after', async () => {
+test('the live stream gives admins the same filtered copy: no full numbers, before or after check-in', async () => {
   const t = await startTestServer();
   try {
     const hq = await seedBasic(t);
@@ -126,8 +140,8 @@ test('the live stream gives admins the same filtered copy: no phones before chec
     const r = await t.json('/api/batch', { method: 'POST', cookie: admin, body: { id: 'stream-checkin-p1', ops: [{ k: 'stores', id: 's1', p: ['day', 'checkIn', 'p1'], v: '2026-10-24T06:00:00.000Z' }] } });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     const checked = await s.until((m) => m.id === 'stream-checkin-p1');
-    assert.match(JSON.stringify(checked), /9820011111/, 'after check-in the number arrives over the stream');
-    assert.doesNotMatch(JSON.stringify(checked), /9820022222/, 'the other player’s number stays hidden');
+    assert.doesNotMatch(JSON.stringify(checked), /9820011111|9820022222/, 'a check-in doesn’t bring the number: Show number does');
+    assert.match(JSON.stringify(checked), /"phoneEnd":"1111"/);
 
     // HQ's sheet link set on the campaign never reaches the admin's stream either.
     const b = await t.json('/api/batch', { method: 'POST', cookie: hq, body: { id: 'stream-sheet-1', ops: [{ k: 'events', id: 'e1', p: ['storeSheet'], v: { url: 'https://docs.google.com/spreadsheets/d/e/STREAMSECRET/pub?output=csv', fetchedAt: '2026-10-24T05:00:00.000Z' } }] } });
@@ -135,6 +149,26 @@ test('the live stream gives admins the same filtered copy: no phones before chec
     const ev = await s.until((m) => m.id === 'stream-sheet-1');
     assert.doesNotMatch(JSON.stringify(ev), /STREAMSECRET/);
     s.close();
+  } finally {
+    await t.close();
+  }
+});
+
+test('Show number is capped per hour for each admin (MAX_PHONE_VIEWS_PER_HOUR)', async () => {
+  const t = await startTestServer({ maxPhoneViewsPerHour: 1 });
+  try {
+    const hq = await seedBasic(t);
+    const players = [
+      { id: 'p1', name: 'Asha Rao', seed: 1, phone: '9820011111' },
+      { id: 'p2', name: 'Bilal Khan', seed: 2, phone: '9820022222' },
+    ];
+    assert.equal((await t.json('/api/command', { method: 'POST', cookie: hq, body: { id: 'cap-players-1', storeId: 's1', cmd: { type: 'players.set', base: 0, players } } })).status, 200);
+    const admin = await t.login('AAA2');
+    const ci = await t.json('/api/batch', { method: 'POST', cookie: admin, body: { id: 'cap-checkin-1', ops: ['p1', 'p2'].map((p) => ({ k: 'stores', id: 's1', p: ['day', 'checkIn', p], v: '2026-10-24T06:00:00.000Z' })) } });
+    assert.equal(ci.status, 200);
+    const show = (pid: string) => t.json('/api/store/phone', { method: 'POST', cookie: admin, body: { storeId: 's1', playerId: pid } });
+    assert.equal((await show('p1')).status, 200);
+    assert.equal((await show('p2')).status, 429);
   } finally {
     await t.close();
   }

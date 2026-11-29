@@ -21,7 +21,7 @@ import { dayVersion, type Command } from '../lib/commands.ts';
 import { isPhone, MAX_IGN, normalizePhone, publicName } from '../lib/phone.ts';
 import { differentName, onSpotClash, tournamentCommand } from '../lib/tournament.ts';
 import { onSpotByPlayer } from '../lib/onspot.ts';
-import { feederOf, KIND_INFO, KIND_ORDER, lateArrivals, matchState, maskedPhone, pathOf, phoneTail, roundInPlay, roundShort, slotKind, wireTone, type MatchKind, type SlotKind, type WireTone } from '../lib/day-ui.ts';
+import { feederOf, KIND_INFO, KIND_ORDER, lateArrivals, matchState, maskedPhone, neitherCameQuestion, pathOf, phoneTail, roundInPlay, roundShort, slotKind, wireTone, type MatchKind, type SlotKind, type WireTone } from '../lib/day-ui.ts';
 import { reducedMotion, useFreshIds } from '../lib/day-fx.ts';
 import { success, tap } from '../lib/haptics.ts';
 import type { Match, MatchDay, Player, Store, TournamentEvent } from '../lib/types.ts';
@@ -223,7 +223,7 @@ export function DayPage({ storeId }: { storeId: string }) {
         </section>
       ) : tab === 'checkin' ? (
         // With no list yet the admin still registers walk-ins here (CheckIn shows the waiting note).
-        <CheckIn day={day} editDay={editDay} names={names} cmds={cmds} hq={hq} onUndoSelf={undoSelf} onCheckIn={checkInStaff} />
+        <CheckIn storeId={store.id} day={day} editDay={editDay} names={names} cmds={cmds} hq={hq} onUndoSelf={undoSelf} onCheckIn={checkInStaff} />
       ) : !day.players.length ? (
         <section className="feed-wait">
           <h2>Waiting for the players.</h2>
@@ -281,6 +281,8 @@ function describe(cmd: Command, day: MatchDay) {
       return cmd.walkover ? `Walkover in ${L}` : `Result for ${L}`;
     case 'match.undo':
       return m?.status === 'live' ? `Cancel ${L}` : `Undo ${L}`;
+    case 'match.noshow':
+      return `Neither came to ${L}`;
     case 'bracket.place':
       return cmd.swap ? `Swap players into ${L}` : m?.open ? `Fill the open slot in ${L}` : `Change the players in ${L}`;
     case 'bracket.close':
@@ -387,6 +389,7 @@ function WorkNotices({
 /* ---------- attendance ---------- */
 
 function CheckIn({
+  storeId,
   day,
   editDay,
   names,
@@ -395,6 +398,7 @@ function CheckIn({
   onUndoSelf,
   onCheckIn,
 }: {
+  storeId: string;
   day: MatchDay;
   editDay: (fn: (d: MatchDay) => void) => void;
   names: Record<string, string>;
@@ -502,12 +506,13 @@ function CheckIn({
         {!list.length && <li className="empty">No one matches.</li>}
       </ul>
       <PlayerSheet
+        storeId={storeId}
         player={day.players.find((x) => x.id === open) ?? null}
         day={day}
         hq={hq}
         onSpot={open ? onSpot.get(open) : undefined}
         onSave={(p, edit) => cmds.attempt({ type: 'players.edit', base: cmds.base, playerId: p.id, ...edit })}
-        // An admin checking someone in stays on the sheet: the number arrives with the server's confirmation.
+        // An admin checking someone in stays on the sheet: Show number works once the server has the check-in.
         onToggle={async (p) => {
           const wasIn = !!day.checkIn[p.id];
           if ((await toggle(p)) && (hq || wasIn)) setOpen(null);
@@ -885,12 +890,29 @@ function QueueView({
     tap();
     return cmds.run({ type: 'match.start', base: cmds.base, matchId: m.id, station });
   };
+  // The Undo on a result toast runs seconds later: it must use the page as it is then, not as it was at the tap.
+  const latest = useRef(cmds);
+  latest.current = cmds;
+  // One tap records a result (no confirm, it's the desk's most frequent action), so a wrong tap gets 8 s to take it back.
+  // `from` = what this device saw: a stale tap from an offline device can't override what another device did meanwhile.
   const win = (m: Match, w: string, opts: { walkover?: boolean; score?: string } = {}) => {
     const score = opts.score?.trim();
     tap();
-    if (cmds.run({ type: 'match.finish', base: cmds.base, matchId: m.id, winner: w, ...(score ? { score } : {}), ...(opts.walkover ? { walkover: true } : {}) })) dropDraft(m);
+    if (!cmds.run({ type: 'match.finish', base: cmds.base, matchId: m.id, winner: w, ...(score ? { score } : {}), ...(opts.walkover ? { walkover: true } : {}), ...(m.status !== 'done' ? { from: m.status } : {}) })) return;
+    dropDraft(m);
+    const title = matchTitle(m, day.matches);
+    toast(`${names[w]} won ${title}${opts.walkover ? ' (walkover)' : ''}`, {
+      action: {
+        label: 'Undo',
+        run: () => latest.current.run({ type: 'match.undo', base: latest.current.base, matchId: m.id, from: 'done', winner: w }) && toast(`${title} result undone`, { tone: 'accent' }),
+      },
+    });
   };
-  const cancel = (m: Match) => cmds.run({ type: 'match.undo', base: cmds.base, matchId: m.id }) && dropDraft(m);
+  const cancel = (m: Match) => cmds.run({ type: 'match.undo', base: cmds.base, matchId: m.id, from: 'live' }) && dropDraft(m);
+  const neitherCame = async (m: Match) => {
+    if (!(await askConfirm(neitherCameQuestion(m, names), { ok: 'Both out' }))) return;
+    if (cmds.run({ type: 'match.noshow', base: cmds.base, matchId: m.id })) toast(`${matchTitle(m, day.matches)}: neither came — both out`, { tone: 'accent' });
+  };
 
   // Station count: typed values settle for a moment before they're sent, so typing "12" doesn't send "1" first.
   const [stDraft, setStDraft] = useState<number | null>(null);
@@ -1099,10 +1121,10 @@ function QueueView({
                         No-show: {names[present].split(' ')[0]} wins
                       </button>
                     ) : (
-                      // Double no-show has no agreed policy yet (audit §6.4) — no fake walkover here.
-                      <span className="label warn" title="Check in whoever is here, then give them the walkover">
-                        Both players missing
-                      </span>
+                      // Double no-show: both are out — nobody goes through on paper; whoever they'd meet next gets a bye.
+                      <button className="btn ghost" onClick={() => void neitherCame(m)}>
+                        Neither came
+                      </button>
                     )}
                   </span>
                 </li>
@@ -1448,7 +1470,7 @@ function BracketView({ store, names, igns, cmds, canReset, hq, onCheckIn }: { st
     const id = side === 0 ? m.a : m.b;
     const kind = slotKind(m, id, checkIn);
     const f = feederOf(m, side, matches);
-    const text = id ? names[id] : kind === 'bye' ? 'Bye' : f ? `Winner of ${no(f)}` : kind === 'open' ? (m.open ? 'Open slot' : '—') : 'TBD';
+    const text = id ? names[id] : f?.noShow || (f?.status === 'done' && !f.winner) ? 'No one — both out' : kind === 'bye' ? 'Bye' : f ? `Winner of ${no(f)}` : kind === 'open' ? (m.open ? 'Open slot' : '—') : 'TBD';
     const tag = SLOT_TAG[kind];
     const lit = !!id && id === followed;
     return (
@@ -1486,7 +1508,7 @@ function BracketView({ store, names, igns, cmds, canReset, hq, onCheckIn }: { st
     const who = (id: string | null) => (id ? names[id] : 'to be decided');
     const away = [m.a, m.b].filter((id): id is string => !!id && !checkIn[id]).map((id) => names[id]);
     const state =
-      kind === 'one-missing' || kind === 'both-missing' ? `${KIND_INFO[kind].label}: ${away.join(' and ')} not here` : kind === 'live' ? `live on station ${m.station}` : kind === 'done' ? `done, ${names[m.winner ?? ''] ?? 'no winner'} won` : KIND_INFO[kind].label.toLowerCase();
+      kind === 'one-missing' || kind === 'both-missing' ? `${KIND_INFO[kind].label}: ${away.join(' and ')} not here` : kind === 'live' ? `live on station ${m.station}` : kind === 'done' ? (m.noShow ? 'done, neither came' : `done, ${names[m.winner ?? ''] ?? 'no winner'} won`) : KIND_INFO[kind].label.toLowerCase();
     return `${no(m)}${m.toornament ? `, Toornament match ${m.toornament.label}` : ''}, ${who(m.a)} versus ${who(m.b)} — ${state}. Open`;
   };
   const isOn = (w: Wire) => onPath.has(w.from) && onPath.has(w.to);
@@ -1571,6 +1593,7 @@ function BracketView({ store, names, igns, cmds, canReset, hq, onCheckIn }: { st
                         </span>
                         {m.score && <span className="bscore">{m.score}</span>}
                         {m.walkover && <span className="bwo">W/O</span>}
+                        {m.noShow && <span className="bwo">No-show</span>}
                         <StateTag kind={st.kind} station={m.station} />
                       </span>
                       {slot(m, 0)}

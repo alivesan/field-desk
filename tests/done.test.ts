@@ -52,8 +52,9 @@ test('automatic: the final has a winner AND the winner details are saved in full
 });
 
 test('details saved but a real name or phone still missing: not finished by itself', () => {
-  const s = withWinners(played(), { realName: 'Player One', phone: '' }, { realName: 'Player Two', phone: '9820000020' });
+  const s = withWinners(played(), { realName: '', phone: '' }, { realName: 'Player Two', phone: '9820000020' });
   assert.equal(storeFinished(s, event()).finished, false);
+  assert.ok(s.day.winners!.winner.phone, 'a phone left empty is the one on the player list (the desk can’t see it)');
 });
 
 test('winner details that no longer match the bracket (the final was undone) do not count', () => {

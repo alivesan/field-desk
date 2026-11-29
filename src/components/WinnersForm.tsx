@@ -32,7 +32,7 @@ export const asInput = (d: Draft): WinnerInput => ({ realName: d.realName, ign: 
 /** What the form starts with: the saved record for this very person, else the player list. */
 function initial(saved: WinnerDetails | undefined, id: string, p: Player | undefined): Draft {
   if (saved && saved.playerId === id) return { realName: saved.realName, ign: saved.ign ?? '', phone: prettyPhone(saved.phone), email: saved.email ?? '', instagram: saved.instagram ?? '' };
-  // A finalist is checked in, so an admin has the number by now; if it hasn't arrived yet the field just starts empty.
+  // HQ has the number here; an admin's phone doesn't hold full numbers — left empty, the server fills in the one on the list.
   return { realName: p?.name ?? '', ign: p?.ign ?? '', phone: prettyPhone(p?.phone), email: '', instagram: '' };
 }
 
@@ -111,8 +111,8 @@ function WinnersForm({ day, result, matchLabel, save, onClose }: { day: MatchDay
           Saved {fmtTime(saved.updatedAt)} by {saved.by} — you’re editing what’s saved.
         </p>
       )}
-      <Person who="Winner" medal="🏆" listName={byId(result.winner)?.name ?? 'Unknown player'} draft={win} onChange={setWin} shown={shown} />
-      <Person who="Runner-up" medal="🥈" listName={byId(result.runnerUp)?.name ?? 'Unknown player'} draft={run} onChange={setRun} shown={shown} />
+      <Person who="Winner" medal="🏆" listName={byId(result.winner)?.name ?? 'Unknown player'} listEnd={byId(result.winner)?.phoneEnd} draft={win} onChange={setWin} shown={shown} />
+      <Person who="Runner-up" medal="🥈" listName={byId(result.runnerUp)?.name ?? 'Unknown player'} listEnd={byId(result.runnerUp)?.phoneEnd} draft={run} onChange={setRun} shown={shown} />
       {error && (
         <div className="wf-msg" role="alert">
           {error}
@@ -131,11 +131,12 @@ function WinnersForm({ day, result, matchLabel, save, onClose }: { day: MatchDay
 }
 
 /** One person's fields; HQ's hand-entry form (WinnersManual.tsx) reuses it. */
-export function Person({ who, medal, listName, draft, onChange, shown, children }: { who: Who; medal: string; listName?: string; draft: Draft; onChange: (d: Draft) => void; shown: boolean; children?: React.ReactNode }) {
+export function Person({ who, medal, listName, listEnd, draft, onChange, shown, children }: { who: Who; medal: string; listName?: string; listEnd?: string; draft: Draft; onChange: (d: Draft) => void; shown: boolean; children?: React.ReactNode }) {
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const id = who === 'Winner' ? 'win' : 'run';
   const set = (f: Field) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...draft, [f]: e.target.value });
-  const typed = missingFields({ realName: draft.realName.trim(), phone: draft.phone.trim(), email: draft.email.trim(), instagram: draft.instagram.trim() });
+  // An admin doesn't hold the full number: left empty, the server uses the one on the list (ending listEnd) — not missing.
+  const typed = missingFields({ realName: draft.realName.trim(), phone: draft.phone.trim() || (listEnd ? listEnd : ''), email: draft.email.trim(), instagram: draft.instagram.trim() });
   const unusable: WinnerField[] = FIELDS.filter((f) => fieldProblem(f, draft[f]));
   const missing = typed.filter((f) => !unusable.includes(f));
   const block = (f: Field, label: string, input: (p: { id: string; 'aria-describedby'?: string }) => React.ReactNode, className?: string) => {
@@ -177,7 +178,7 @@ export function Person({ who, medal, listName, draft, onChange, shown, children 
           <input {...p} value={draft.ign} onChange={set('ign')} maxLength={MAX_IGN} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" placeholder="Optional" />
         ))}
         {block('phone', 'Phone', (p) => (
-          <input {...p} type="tel" inputMode="tel" value={draft.phone} onChange={set('phone')} maxLength={24} autoComplete="off" enterKeyHint="next" placeholder="e.g. 98200 11111" />
+          <input {...p} type="tel" inputMode="tel" value={draft.phone} onChange={set('phone')} maxLength={24} autoComplete="off" enterKeyHint="next" placeholder={listEnd ? `Leave empty: the one ending ${listEnd}` : 'e.g. 98200 11111'} />
         ))}
       </div>
       <div className="grid2">

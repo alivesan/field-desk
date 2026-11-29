@@ -84,7 +84,7 @@ test('saving again updates: "at" stays from the first save, updatedAt and by mov
   assert.equal(b.at, a.at);
   assert.ok(b.updatedAt > a.updatedAt);
   assert.equal(b.by, 'HQ');
-  assert.deepEqual(b.winner, { playerId: 'p1', realName: 'Asha Rao' }, 'a field left empty is cleared');
+  assert.deepEqual(b.winner, { playerId: 'p1', realName: 'Asha Rao', phone: '9820011111' }, 'a field left empty is cleared — the phone falls back to the one on the list');
   assert.equal(b.runnerUp.email, 'b@x.in');
 });
 

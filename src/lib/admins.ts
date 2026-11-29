@@ -7,10 +7,13 @@ import { shareOrigin } from './origin.ts';
 /** No 0/O, 1/I/L — codes get read out over the phone. Must match ADMIN_CODE on the server. */
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
+/** New codes are 6 characters: 31⁶ ≈ 887 million, so guessing one at the sign-in limits would take centuries (4 took days). */
+export const CODE_LENGTH = 6;
+
 export function newCode(taken: Iterable<string>) {
   const used = new Set(taken);
   for (;;) {
-    const bytes = crypto.getRandomValues(new Uint8Array(4));
+    const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
     const code = Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join('');
     if (!used.has(code)) return code;
   }

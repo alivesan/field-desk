@@ -27,9 +27,9 @@ test('numberAccess: admins need the check-in, HQ does not', () => {
   // admin, not checked in: hidden even if the number is still on the device (an undo not synced yet)
   assert.equal(numberAccess(hidden, false, false), 'after-check-in');
   assert.equal(numberAccess(full, false, false), 'after-check-in');
-  // admin, checked in: open once the number arrived, else loading
+  // admin, checked in: the state never holds the number now — Show number asks the server ('ask'); 'open' once it's here
   assert.equal(numberAccess(full, true, false), 'open');
-  assert.equal(numberAccess(hidden, true, false), 'loading');
+  assert.equal(numberAccess(hidden, true, false), 'ask');
   // no number at all
   assert.equal(numberAccess(none, false, false), 'none');
   assert.equal(numberAccess(none, true, false), 'none');

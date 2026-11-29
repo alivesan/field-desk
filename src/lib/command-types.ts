@@ -29,8 +29,13 @@ export type Command =
   | { type: 'bracket.place'; base: number; matchId: string; side: 'a' | 'b'; playerId: string | null; swap?: true }
   | { type: 'stations.set'; base: number; count: number }
   | { type: 'match.start'; base: number; matchId: string; station: number }
-  | { type: 'match.finish'; base: number; matchId: string; winner: string; score?: string; walkover?: boolean }
-  | { type: 'match.undo'; base: number; matchId: string }
+  // `from` (and undo's `winner`): what the device saw when it was tapped. If the match has moved on since — called, finished or
+  // undone on another device while this one was offline — the command is refused instead of wiping or overriding that.
+  // Optional only so commands queued by an older app still apply.
+  | { type: 'match.finish'; base: number; matchId: string; winner: string; score?: string; walkover?: boolean; from?: 'pending' | 'live' }
+  | { type: 'match.undo'; base: number; matchId: string; from?: 'live' | 'done'; winner?: string }
+  // Neither player came: both are out (no winner), and whoever they'd have met next goes through on a bye. Undo takes it back.
+  | { type: 'match.noshow'; base: number; matchId: string }
   // Desk registration on the day (admin or HQ); never touches the bracket. sameName 'different': the
   // admin confirmed this is another person with a name already on the list → added as "Name (2)".
   | { type: 'players.onspot'; base: number; name: string; phone?: string; ign?: string; sameName?: 'different' }

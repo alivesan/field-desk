@@ -18,14 +18,25 @@ import type { IncomingMessage } from 'node:http';
 
 export function clientIp(req: IncomingMessage, trustProxy: number): string {
   const peer = req.socket.remoteAddress ?? '?';
-  if (!trustProxy) return peer;
+  if (!trustProxy) return bucketOf(peer);
   const raw = req.headers['x-forwarded-for'];
   const list = (Array.isArray(raw) ? raw.join(',') : (raw ?? ''))
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  if (!list.length) return peer;
-  return list[Math.max(0, list.length - trustProxy)];
+  if (!list.length) return bucketOf(peer);
+  return bucketOf(list[Math.max(0, list.length - trustProxy)]);
+}
+
+/** One IPv6 home or phone network is a /64 with endless addresses: count it as one source, as an IPv4 address is. */
+export function bucketOf(ip: string) {
+  const v6 = ip.includes(':') && !ip.startsWith('::ffff:') ? ip.replace(/^\[|\]$/g, '') : null;
+  if (!v6) return ip;
+  const [head, tail = ''] = v6.split('::');
+  const parts = head ? head.split(':') : [];
+  const fill = tail ? tail.split(':') : [];
+  const full = [...parts, ...Array(Math.max(0, 8 - parts.length - fill.length)).fill('0'), ...fill];
+  return `${full.slice(0, 4).map((h) => h.toLowerCase().replace(/^0+(?=.)/, '')).join(':')}::/64`;
 }
 
 export interface LimitConfig {
@@ -63,8 +74,7 @@ export function createLoginLimiter(cfg: LimitConfig, now: () => number) {
       bump(`${kind}:${ip}`, cfg.perSourceWindowMs);
       if (kind === 'admin') bump('admin:*', cfg.adminGlobalWindowMs);
     },
-    succeed(ip: string, kind: LoginKind) {
-      buckets.delete(`${kind}:${ip}`);
-    },
+    /** A right code doesn't wipe the wrong ones: otherwise someone with one code could keep guessing others, a few at a time. */
+    succeed(_ip: string, _kind: LoginKind) {},
   };
 }
