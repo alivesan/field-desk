@@ -1122,12 +1122,12 @@
 }
 
 /* ---------- colour that tells a player where they are (2026-11) ----------
- * Blue is "you" (your card, your match, your round, your road). Red is live, amber is up next, green is a win.
+ * Indigo is "you" (your card, your match, your round, your road). Red is live, amber is up next, green is a win.
  */
 
 .pb {
-  --you: #2456c8;
-  --you-soft: rgba(36, 86, 200, 0.12);
+  --you: #4a4e8c; /* dusty indigo */
+  --you-soft: rgba(74, 78, 140, 0.12);
 }
 
 /* your card: a blue edge until it turns red when you're called */
