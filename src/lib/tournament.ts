@@ -519,8 +519,11 @@ function setWinners(day: MatchDay, cmd: Extract<Command, { type: 'winners.set' }
   if (!w.ok) throw invalid(w.error);
   const r = cleanWinnerInput(cmd.runnerUp, 'Runner-up');
   if (!r.ok) throw invalid(r.error);
+  // A phone left empty is the one on the player list: the desk's phone doesn't hold full numbers (Show number), the server does.
+  const listPhone = (id: string) => day.players.find((p) => p.id === id)?.phone;
   const winner: WinnerDetails = { playerId: result.winner, ...w.value };
   const runnerUp: WinnerDetails = { playerId: result.runnerUp, ...r.value };
+  for (const d of [winner, runnerUp]) if (!d.phone && listPhone(d.playerId)) d.phone = listPhone(d.playerId);
   const winners: Winners = { winner, runnerUp, finalMatchId: final.id, at: day.winners?.at ?? ctx.now, updatedAt: ctx.now, by: ctx.actor.name };
   return { ...day, winners };
 }

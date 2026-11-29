@@ -120,6 +120,7 @@ export interface ApiOptions {
   /** Photos per store (MAX_PHOTOS_PER_STORE). Default 500. */
   maxPhotosPerStore?: number;
   maxDocBytes?: number; // tests: a small cap
+  maxPhoneViewsPerHour?: number; // an admin's Show number lookups per hour (MAX_PHONE_VIEWS_PER_HOUR, default 40)
   loginLimits?: Partial<LimitConfig>;
   /** Player self check-in limits (server/public.ts). */
   publicLimits?: Partial<PublicLimitConfig>;
@@ -342,25 +343,34 @@ export function createApi(opts: ApiOptions) {
   const storesOf = (who: Who) => Object.values(docs.stores).filter((s) => owns(who, s));
 
   /**
-   * Admins see a player's full number only once the player is checked in (at the desk or by QR) —
-   * then they may need to call them. Before that they get the last 4 digits, enough to tell people
-   * apart. QR check-in matches numbers on the server, so it doesn't need the client to have them.
+   * Admins never get players' full numbers in their copy of the store — only the last 4 digits, enough to tell people
+   * apart. To call a checked-in player they ask for that one number (POST /api/store/phone), which is logged for HQ
+   * (GET /api/phone-views). QR check-in matches numbers on the server, so it doesn't need the client to have them.
    */
   function phonesForAdmins(day: Store['day']): Store['day'] {
     if (!day?.players) return day;
-    const here = (id: string) => !!day.checkIn?.[id];
     const players = day.players.map((p) => {
-      if (!p.phone || here(p.id)) return p;
+      if (!p.phone) return p;
       const { phone, ...rest } = p;
       return { ...rest, phoneEnd: phone.slice(-4) };
     });
     const onSpot = day.onSpot?.map((e) => {
-      if (!e.phone || here(e.playerId)) return e;
+      if (!e.phone) return e;
       const { phone: _hidden, ...rest } = e;
       return rest;
     });
     return { ...day, players, ...(onSpot ? { onSpot } : {}) };
   }
+
+  /* ---------- number lookups: one number at a time, logged ---------- */
+
+  db.exec('CREATE TABLE IF NOT EXISTS phone_views (at INTEGER NOT NULL, principal TEXT NOT NULL, actor TEXT NOT NULL, store_id TEXT NOT NULL, player_id TEXT NOT NULL, player_name TEXT NOT NULL)');
+  db.exec('CREATE INDEX IF NOT EXISTS phone_views_at ON phone_views (at)');
+  db.prepare('DELETE FROM phone_views WHERE at < ?').run(now() - 180 * 864e5); // half a year is plenty for "who looked"
+  const addPhoneView = db.prepare('INSERT INTO phone_views (at, principal, actor, store_id, player_id, player_name) VALUES (?, ?, ?, ?, ?, ?)');
+  const phoneViewsSince = db.prepare('SELECT COUNT(*) AS n FROM phone_views WHERE principal = ? AND at >= ?');
+  const listPhoneViews = db.prepare('SELECT at, principal, actor, store_id AS storeId, player_id AS playerId, player_name AS playerName FROM phone_views ORDER BY at DESC LIMIT ?');
+  const maxPhoneViewsPerHour = opts.maxPhoneViewsPerHour ?? envNum('MAX_PHONE_VIEWS_PER_HOUR') ?? 40;
 
   /**
    * The code a store's card may show now (cardOtp): the lookup state counts only while the feature is on, so turning it off leaves the plain code.
@@ -943,6 +953,33 @@ export function createApi(opts: ApiOptions) {
         throw e;
       }
       return send(res, 200, { seq: runCommand(who, body.id, body.storeId, cmd) });
+    }
+
+    // An admin's Show number: one checked-in player's number, logged with who asked. HQ has every number already.
+    if (route === 'POST /api/store/phone') {
+      const body = await readJson(req, 2000);
+      const storeId = typeof body?.storeId === 'string' ? body.storeId : '';
+      const playerId = typeof body?.playerId === 'string' ? body.playerId : '';
+      if (!/^[\w-]{1,64}$/.test(storeId) || !/^[\w-]{1,80}$/.test(playerId)) throw new HttpError(400, 'bad-request', 'bad store or player id');
+      const store = docs.stores[storeId];
+      if (!store || !owns(who, store)) throw new HttpError(404, 'not-found', 'No such store.');
+      const p = (store as Store).day?.players?.find((x) => x.id === playerId);
+      if (!p) throw new HttpError(404, 'not-found', 'That player isn’t on this store’s list.');
+      if (!p.phone) throw new HttpError(404, 'no-number', 'There is no number on the list for this player.');
+      if (who.role !== 'super') {
+        if (!store.day.checkIn?.[playerId]) throw new HttpError(409, 'not-checked-in', 'Numbers are shown for checked-in players only — check them in first.');
+        const used = (phoneViewsSince.get(who.principal, now() - 3600000) as { n: number }).n;
+        if (used >= maxPhoneViewsPerHour) throw new HttpError(429, 'too-many', 'That’s a lot of numbers in an hour — ask HQ if you need more.');
+        addPhoneView.run(now(), who.principal, who.name, storeId, playerId, p.name);
+        log('info', 'phone-viewed', { principal: who.principal, store: storeId, player: playerId });
+      }
+      return send(res, 200, { phone: p.phone });
+    }
+
+    // HQ: who looked at which number, newest first.
+    if (route === 'GET /api/phone-views') {
+      if (who.role !== 'super') throw new HttpError(403, 'forbidden', 'HQ only.');
+      return send(res, 200, { views: listPhoneViews.all(1000) });
     }
 
     if (route === 'POST /api/steam/otp-request' || route === 'POST /api/steam/otp-dismiss') {

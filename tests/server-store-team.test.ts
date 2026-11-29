@@ -75,7 +75,9 @@ test('the team does admin things in its store — check-in, on-spot, results, wi
     const ci = await batch(rhea, 'team-checkin-001', ['p1', 'p2'].map((p) => ({ k: 'stores', id: 's1', p: ['day', 'checkIn', p], v: '2026-10-24T09:00:00.000Z' })));
     assert.equal(ci.status, 200, JSON.stringify(ci.body));
     day = (await state(sam)).stores.s1.day;
-    assert.equal(day.players[0].phone, '9820011111', 'checked in → the number, for the whole team');
+    assert.equal(day.players[0].phone, undefined, 'checked in → still only the last 4; Show number asks the server');
+    assert.equal((await t.json('/api/store/phone', { method: 'POST', cookie: sam, body: { storeId: 's1', playerId: 'p1' } })).body.phone, '9820011111');
+    assert.match((await t.json('/api/phone-views', { cookie: hq })).body.views[0].actor, /Sam/, 'the log names the person on the team');
 
     // a walk-in registered by Rhea, another by Sam
     assert.equal((await cmd(rhea, 'team-walkin-0001', { type: 'players.onspot', base: day.version, name: 'Ravi K.', phone: '+91 98200 55555' })).status, 200);

@@ -125,7 +125,7 @@ test('API: admin 403 and nothing changes; HQ 200 and /api/state has no day.winne
       const after = (await store(who)).day;
       assert.equal('winners' in after, false);
       assert.deepEqual(after.matches, before.day.matches);
-      assert.deepEqual(after.players, before.day.players);
+      assert.deepEqual(after.players.map((p: any) => p.id), before.day.players.map((p: any) => p.id));
       assert.deepEqual(after.checkIn, before.day.checkIn);
       assert.equal(after.version, before.day.version + 1);
     }

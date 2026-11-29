@@ -4,6 +4,7 @@ import { addAdmin, adminLink, regenerateCode, removeAdmin, renameAdmin, storesFo
 import { askConfirm, Field, notify, PageHead, Shell, toast } from '../components/ui.tsx';
 import { EmptyCard } from '../components/flair.tsx';
 import { StoreTeamLink } from '../components/StoreTeamLink.tsx';
+import { PhoneViews } from '../components/PhoneViews.tsx';
 import { shortStoreName } from '../lib/teams.ts';
 
 /** Super admin: each store's team link, plus the (optional) personal admins and what each one is assigned. */
@@ -40,7 +41,7 @@ export function TeamPage() {
       <PageHead
         kicker="Super admin"
         title="The team."
-        deck="Each store gets one team link with a 4-character code, shared by everyone working that store. It opens only that store — nothing else — and each person types their name once, so reports and walk-ins say who did what."
+        deck="Each store gets one team link with a 6-character code, shared by everyone working that store. It opens only that store — nothing else — and each person types their name once, so reports and walk-ins say who did what."
       />
 
       <section className="index">
@@ -149,6 +150,8 @@ export function TeamPage() {
           )}
         </ol>
       </section>
+
+      <PhoneViews />
 
       <section className="data-tools">
         <h2>Your access</h2>

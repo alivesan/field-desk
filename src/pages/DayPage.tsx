@@ -223,7 +223,7 @@ export function DayPage({ storeId }: { storeId: string }) {
         </section>
       ) : tab === 'checkin' ? (
         // With no list yet the admin still registers walk-ins here (CheckIn shows the waiting note).
-        <CheckIn day={day} editDay={editDay} names={names} cmds={cmds} hq={hq} onUndoSelf={undoSelf} onCheckIn={checkInStaff} />
+        <CheckIn storeId={store.id} day={day} editDay={editDay} names={names} cmds={cmds} hq={hq} onUndoSelf={undoSelf} onCheckIn={checkInStaff} />
       ) : !day.players.length ? (
         <section className="feed-wait">
           <h2>Waiting for the players.</h2>
@@ -389,6 +389,7 @@ function WorkNotices({
 /* ---------- attendance ---------- */
 
 function CheckIn({
+  storeId,
   day,
   editDay,
   names,
@@ -397,6 +398,7 @@ function CheckIn({
   onUndoSelf,
   onCheckIn,
 }: {
+  storeId: string;
   day: MatchDay;
   editDay: (fn: (d: MatchDay) => void) => void;
   names: Record<string, string>;
@@ -504,12 +506,13 @@ function CheckIn({
         {!list.length && <li className="empty">No one matches.</li>}
       </ul>
       <PlayerSheet
+        storeId={storeId}
         player={day.players.find((x) => x.id === open) ?? null}
         day={day}
         hq={hq}
         onSpot={open ? onSpot.get(open) : undefined}
         onSave={(p, edit) => cmds.attempt({ type: 'players.edit', base: cmds.base, playerId: p.id, ...edit })}
-        // An admin checking someone in stays on the sheet: the number arrives with the server's confirmation.
+        // An admin checking someone in stays on the sheet: Show number works once the server has the check-in.
         onToggle={async (p) => {
           const wasIn = !!day.checkIn[p.id];
           if ((await toggle(p)) && (hq || wasIn)) setOpen(null);

@@ -31,16 +31,16 @@ export const maskedPhone = (p: Pick<Player, 'phone' | 'phoneEnd'>): string => ma
  * What a screen may show of a player's number:
  * 'open' — the full number is here (HQ, or the player is checked in);
  * 'after-check-in' — an admin and the player isn't checked in yet: only the last 4;
- * 'loading' — checked in just now, the full number arrives with the server's next sync;
+ * 'ask' — an admin and the player is checked in: the number stays on the server until they tap Show number (logged for HQ);
  * 'none' — there is no number on the list.
  */
-export type NumberAccess = 'open' | 'after-check-in' | 'loading' | 'none';
+export type NumberAccess = 'open' | 'after-check-in' | 'ask' | 'none';
 
 export function numberAccess(p: Pick<Player, 'phone' | 'phoneEnd'>, checkedIn: boolean, hq: boolean): NumberAccess {
   if (hq) return p.phone ? 'open' : 'none';
   // Not checked in: hidden even if this device still holds the number (an undo not yet synced).
   if (!checkedIn) return p.phone || p.phoneEnd ? 'after-check-in' : 'none';
-  return p.phone ? 'open' : p.phoneEnd ? 'loading' : 'none';
+  return p.phone ? 'open' : p.phoneEnd ? 'ask' : 'none';
 }
 
 /** The `tel:` link for Call, only when the rule lets this person see the number. */
