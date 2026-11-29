@@ -27,6 +27,11 @@ export function ReccePage({ storeId }: { storeId: string }) {
   const [open, setOpen] = useState<SectionKey | 'notes' | null | undefined>(undefined);
   const [sentBase, setSentBase] = useState<number | null>(null); // the revision count when Submit was pressed here: shows the "sent" card
   const pending = usePendingWork(storeId);
+  // The page opens on the first section with work left, and then that section stays open until the admin moves on:
+  // finishing it (the last photo, the speed test) must not fold it away before they've seen the result and its notes.
+  useEffect(() => {
+    if (open === undefined && store && event) setOpen(assess(event, store).sections.find((s) => !s.done)?.key ?? null);
+  }, [open, store, event]);
   if (!store || !event) return <NotFound />;
 
   const r = readRecce(store.recce);

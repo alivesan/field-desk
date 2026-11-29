@@ -104,7 +104,9 @@ function WinnersForm({ day, result, matchLabel, save, onClose }: { day: MatchDay
         Winner details
       </h2>
       <p className="hint">
-        Name, in-game name and phone are filled in from the player list — correct them if they’re not the person’s real details. The name and phone are needed to send the prize; email and Instagram help.
+        {[result.winner, result.runnerUp].some((id) => !!byId(id)?.phoneEnd && !byId(id)?.phone)
+          ? 'Name and in-game name are filled in from the player list — correct them if they’re not the person’s real details. Leave the phone empty to keep the number they registered with (its last digits are shown), or type a new one. The name and phone are needed to send the prize; email and Instagram help.'
+          : 'Name, in-game name and phone are filled in from the player list — correct them if they’re not the person’s real details. The name and phone are needed to send the prize; email and Instagram help.'}
       </p>
       {saved && (
         <p className="wf-saved">

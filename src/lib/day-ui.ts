@@ -153,6 +153,17 @@ export const pathOf = (matches: Match[], pid: string): Set<string> => new Set(ma
 export type WireTone = 'rule' | 'ink' | 'live';
 export const wireTone = (m: Match): WireTone => (m.bye ? 'rule' : m.status === 'live' ? 'live' : m.status === 'done' ? 'ink' : 'rule');
 
+/**
+ * A player's name on a short button ("Check in Rahul", "No-show: Rahul wins"): the first name, unless the other
+ * player in the match has the same one (Rahul Sharma vs Rahul Verma) — then the full name, so the button can't be misread.
+ */
+export function buttonName(names: Record<string, string>, id: string, m: Pick<Match, 'a' | 'b'>): string {
+  const full = names[id] ?? 'Player';
+  const first = (s: string | undefined) => (s ?? '').trim().split(/\s+/)[0].toLowerCase();
+  const other = id === m.a ? m.b : m.a;
+  return other && first(names[other]) === first(full) ? full : full.trim().split(/\s+/)[0];
+}
+
 /** The confirm for a double no-show — the same words in the Queue and on the match sheet. */
 export const neitherCameQuestion = (m: Match, names: Record<string, string>) =>
   `Neither ${names[m.a!]} nor ${names[m.b!]} came? Both are out — nobody goes through from this match, and whoever they’d have played next gets a bye. Undo takes it back.`;

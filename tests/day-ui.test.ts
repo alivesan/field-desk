@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBracket } from '../src/lib/bracket.ts';
-import { feederOf, KIND_INFO, KIND_ORDER, matchState, pathOf, playedFor, roundInPlay, roundShort, slotKind, stationSlots, telHref, undoBlockedBy, wireTone } from '../src/lib/day-ui.ts';
+import { buttonName, feederOf, KIND_INFO, KIND_ORDER, matchState, pathOf, playedFor, roundInPlay, roundShort, slotKind, stationSlots, telHref, undoBlockedBy, wireTone } from '../src/lib/day-ui.ts';
 import type { Match, MatchDay, Player } from '../src/lib/types.ts';
 
 const players: Player[] = ['a', 'b', 'c', 'd', 'e'].map((id, i) => ({ id, name: id.toUpperCase(), seed: i + 1 }));
@@ -130,4 +130,14 @@ test('roundShort / roundInPlay / pathOf / wireTone: the bracket chart helpers', 
   const a = pathOf(d.matches, 'a');
   assert.ok(a.size >= 2 && [...a].every((id) => d.matches.find((m) => m.id === id && (m.a === 'a' || m.b === 'a'))));
   assert.equal(pathOf(d.matches, 'nobody').size, 0);
+});
+
+test('buttonName: first name on a short button, the full name when both players share it', () => {
+  const names = { r1: 'Rahul Sharma', r2: 'Rahul Verma', k: 'Kiran Rao', solo: 'Asha' };
+  assert.equal(buttonName(names, 'r1', { a: 'r1', b: 'r2' }), 'Rahul Sharma');
+  assert.equal(buttonName(names, 'r2', { a: 'r1', b: 'r2' }), 'Rahul Verma');
+  assert.equal(buttonName(names, 'r1', { a: 'r1', b: 'k' }), 'Rahul');
+  assert.equal(buttonName(names, 'k', { a: 'r1', b: 'k' }), 'Kiran');
+  assert.equal(buttonName(names, 'solo', { a: 'solo', b: null }), 'Asha');
+  assert.equal(buttonName({ x: 'RAHUL K', y: 'rahul m' }, 'x', { a: 'x', b: 'y' }), 'RAHUL K', 'case does not hide a clash');
 });

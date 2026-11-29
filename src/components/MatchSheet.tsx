@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react';
 import { canUndo, currentRound, matchNo, matchTitle, roundCount, roundName } from '../lib/bracket.ts';
 import type { Command } from '../lib/commands.ts';
 import { onSpotByPlayer } from '../lib/onspot.ts';
-import { feederOf, KIND_INFO, lateArrivals, matchState, neitherCameQuestion, playedFor, stationSlots, telFor, undoBlockedBy, type MatchKind } from '../lib/day-ui.ts';
+import { buttonName, feederOf, KIND_INFO, lateArrivals, matchState, neitherCameQuestion, playedFor, stationSlots, telFor, undoBlockedBy, type MatchKind } from '../lib/day-ui.ts';
 import type { PendingWork } from '../lib/db.ts';
 import type { Match, MatchDay } from '../lib/types.ts';
 import { cx, fmtTime, minutesSince } from '../lib/util.ts';
@@ -290,11 +290,11 @@ function MatchBody({ m, day, names, igns, hq, cmds, pendingText, onCheckIn, onCl
               return (
                 <div key={id} className="sheet-missing">
                   <button className="btn accent" onClick={() => onCheckIn(id)}>
-                    Check in {names[id].split(' ')[0]}
+                    Check in {buttonName(names, id, m)}
                   </button>
                   {tel && (
                     <a className="btn ghost" href={tel}>
-                      Call {names[id].split(' ')[0]}
+                      Call {buttonName(names, id, m)}
                     </a>
                   )}
                 </div>

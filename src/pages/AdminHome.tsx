@@ -40,10 +40,11 @@ export function AdminHome() {
   const stores = useApp((s) => s.stores);
   const events = useApp((s) => s.events);
   const now = useNow(60000);
-  // The server only sends this admin's own stores.
-  const mine = Object.values(stores)
-    .filter((s) => events[s.eventId])
-    .sort((a, b) => storeDate(a, events[a.eventId]).localeCompare(storeDate(b, events[b.eventId])) || a.name.localeCompare(b.name));
+  // The server only sends this admin's own stores: work still to do first, by date; finished events last, most recent first.
+  const byDate = (a: Store, b: Store) => storeDate(a, events[a.eventId]).localeCompare(storeDate(b, events[b.eventId])) || a.name.localeCompare(b.name);
+  const all = Object.values(stores).filter((s) => events[s.eventId]);
+  const isDone = (s: Store) => storeFinished(s, events[s.eventId]).finished;
+  const mine = [...all.filter((s) => !isDone(s)).sort(byDate), ...all.filter(isDone).sort((a, b) => byDate(b, a))];
   const first = name?.split(' ')[0];
 
   return (
@@ -123,8 +124,9 @@ function StoreTasks({ store, event, now, index }: { store: Store; event: Tournam
           : 'Open — HQ sends the bracket';
 
   const base = `#/store/${store.id}`;
-  const next =
-    open && collect
+  const next = finished
+    ? { label: 'See the results', href: `${base}/day` } // the event is over: nothing left to do here
+    : open && collect
       ? { label: 'Collect winner details', href: `${base}/day` }
       : open && days <= 0 && !finished && !q?.champion
         ? { label: 'Open match day', href: `${base}/day` } // on the day, match day comes before any recce chore
@@ -162,8 +164,8 @@ function StoreTasks({ store, event, now, index }: { store: Store; event: Tournam
         {prefix && <span className="label store-kicker">{prefix}</span>}
         <h2>{short}</h2>
         <div className="task-where">{[store.city, store.address].filter(Boolean).join(' — ')}</div>
-        <SteamCard store={store} />
-        <PrintEntry store={store} />
+        {!finished && <SteamCard store={store} />}
+        {!finished && <PrintEntry store={store} />}
         {finished && (
           <p className="finished-note" role="status">
             Event finished — thank you!
@@ -191,71 +193,74 @@ function StoreTasks({ store, event, now, index }: { store: Store; event: Tournam
         </a>
       </header>
 
-      <section className={cx('recce-part', folds && 'sent', !open && 'main')}>
-        {folds ? (
-          <button
-            type="button"
-            className="fold-head"
-            aria-expanded={recceOpen}
-            aria-controls={`recce-${store.id}`}
-            onClick={() => {
-              setRecceShown(!recceOpen);
-              saveReccePref(store.id, !recceOpen);
-            }}
-          >
+      {!finished && (
+        <section className={cx('recce-part', folds && 'sent', !open && 'main')}>
+          {folds ? (
+            <button
+              type="button"
+              className="fold-head"
+              aria-expanded={recceOpen}
+              aria-controls={`recce-${store.id}`}
+              onClick={() => {
+                setRecceShown(!recceOpen);
+                saveReccePref(store.id, !recceOpen);
+              }}
+            >
+              <h3>
+                <span>01</span> Store recce
+                <span className="h3-tick fd-pop">
+                  <Tick />
+                </span>
+              </h3>
+              <small>{sentLine}</small>
+              <em>{recceOpen ? 'Hide' : 'Show'}</em>
+            </button>
+          ) : (
             <h3>
-              <span>01</span> Store recce
-              <span className="h3-tick fd-pop">
-                <Tick />
-              </span>
+              <span>01</span> Before the event — store recce
+              {sent && (
+                <span className="h3-tick fd-pop">
+                  <Tick />
+                </span>
+              )}
             </h3>
-            <small>{sentLine}</small>
-            <em>{recceOpen ? 'Hide' : 'Show'}</em>
-          </button>
-        ) : (
-          <h3>
-            <span>01</span> Before the event — store recce
-            {sent && (
-              <span className="h3-tick fd-pop">
-                <Tick />
-              </span>
-            )}
-          </h3>
-        )}
-        {recceOpen && (
-          <div id={`recce-${store.id}`}>
-            <ol className="steps">
-              {a.sections.map((s) =>
-                step(s.done, s.title, s.done ? (s.issues[0] ?? 'Done') : s.todo.slice(0, 2).join(' · ') + (s.todo.length > 2 ? ` · +${s.todo.length - 2} more` : ''), s.done && s.issues.length > 0),
-              )}
-              {step(
-                sent,
-                st.kind === 'reviewed' ? 'Recce approved by HQ ✓' : 'Submit to HQ',
-                st.kind === 'waiting'
-                  ? 'Waiting to send — goes to HQ when there’s signal'
-                  : st.kind === 'failed'
-                    ? `Not sent — ${st.work?.error ?? 'open the recce to retry'}`
-                    : sent
-                      ? `${isLegacy(st.acknowledged) ? 'Submitted' : `Submitted ${revLabel(st.acknowledged!)}`} · ${fmtDateTime(st.acknowledged!.submittedAt)}`
-                      : st.acknowledged
-                        ? `Edited since ${revLabel(st.acknowledged)} — submit the update`
-                        : 'When everything above is done',
-                st.kind === 'failed' || (st.kind === 'draft' && !!st.acknowledged),
-              )}
-            </ol>
-            <div className="row">
-              <a className="btn ghost" href={`${base}/recce`}>
-                Recce
-              </a>
-              <a className="btn ghost" href={`${base}/report`}>
-                Report
-              </a>
+          )}
+          {recceOpen && (
+            <div id={`recce-${store.id}`}>
+              <ol className="steps">
+                {a.sections.map((s) =>
+                  step(s.done, s.title, s.done ? (s.issues[0] ?? 'Done') : s.todo.slice(0, 2).join(' · ') + (s.todo.length > 2 ? ` · +${s.todo.length - 2} more` : ''), s.done && s.issues.length > 0),
+                )}
+                {step(
+                  sent,
+                  st.kind === 'reviewed' ? 'Recce approved by HQ ✓' : 'Submit to HQ',
+                  st.kind === 'waiting'
+                    ? 'Waiting to send — goes to HQ when there’s signal'
+                    : st.kind === 'failed'
+                      ? `Not sent — ${st.work?.error ?? 'open the recce to retry'}`
+                      : sent
+                        ? `${isLegacy(st.acknowledged) ? 'Submitted' : `Submitted ${revLabel(st.acknowledged!)}`} · ${fmtDateTime(st.acknowledged!.submittedAt)}`
+                        : st.acknowledged
+                          ? `Edited since ${revLabel(st.acknowledged)} — submit the update`
+                          : 'When everything above is done',
+                  st.kind === 'failed' || (st.kind === 'draft' && !!st.acknowledged),
+                )}
+              </ol>
+              <div className="row">
+                <a className="btn ghost" href={`${base}/recce`}>
+                  Recce
+                </a>
+                <a className="btn ghost" href={`${base}/report`}>
+                  Report
+                </a>
+              </div>
             </div>
-          </div>
-        )}
-      </section>
+          )}
+        </section>
 
-      {!open ? (
+      )}
+
+      {finished ? null : !open ? (
         <section className="day-part gated">
           <h3>
             <span>02</span> On the day — match day
@@ -270,7 +275,7 @@ function StoreTasks({ store, event, now, index }: { store: Store; event: Tournam
           <h3>
             <span>02</span> On the day — match day
           </h3>
-          {gate.reason === 'event-day' && <p className="gate-note">Open because it’s the event date — HQ hasn’t checked the recce yet.</p>}
+          {gate.reason === 'event-day' && <p className="gate-note">{days < 0 ? 'Open because the event date has passed' : 'Open because it’s the event date'} — HQ hasn’t checked the recce yet.</p>}
           <ol className="steps">
             {step(day.players.length > 0, 'Bracket loaded', day.players.length ? `${day.players.length} players · sent by HQ` : 'HQ sends it — it appears here automatically')}
             {step(
