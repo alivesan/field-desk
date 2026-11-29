@@ -1,8 +1,8 @@
 import { Fragment, useState } from 'react';
-import { canUndo, matchNo, matchTitle, roundCount, roundName } from '../lib/bracket.ts';
+import { canUndo, currentRound, matchNo, matchTitle, roundCount, roundName } from '../lib/bracket.ts';
 import type { Command } from '../lib/commands.ts';
 import { onSpotByPlayer } from '../lib/onspot.ts';
-import { feederOf, KIND_INFO, matchState, playedFor, stationSlots, telFor, undoBlockedBy, type MatchKind } from '../lib/day-ui.ts';
+import { feederOf, KIND_INFO, lateArrivals, matchState, playedFor, stationSlots, telFor, undoBlockedBy, type MatchKind } from '../lib/day-ui.ts';
 import type { PendingWork } from '../lib/db.ts';
 import type { Match, MatchDay } from '../lib/types.ts';
 import { cx, fmtTime, minutesSince } from '../lib/util.ts';
@@ -59,6 +59,72 @@ export function MatchSheet(p: Props) {
   );
 }
 
+/**
+ * The no-show way through: the player who is here wins by walkover, the other is never checked in by hand to make it work.
+ * `absent` = the one not checked in (a button for the other); `left` = both checked in but one has gone (a button for each).
+ */
+function NoShow({ m, names, onWalkover, absent, left }: { m: Match; names: Record<string, string>; onWalkover: (winner: string, absent: string, left?: boolean) => void; absent?: string; left?: boolean }) {
+  const full = (id: string) => names[id];
+  if (absent) {
+    const here = m.a === absent ? m.b! : m.a!;
+    return (
+      <div className="sheet-noshow">
+        <button className="btn ghost block" onClick={() => onWalkover(here, absent)}>
+          {full(absent)} didn’t come — {full(here)} wins (walkover)
+        </button>
+      </div>
+    );
+  }
+  if (!left || !m.a || !m.b) return null;
+  return (
+    <details className="sheet-noshow">
+      <summary>Someone left before playing?</summary>
+      <div className="row">
+        {([m.a, m.b] as const).map((gone) => {
+          const here = gone === m.a ? m.b! : m.a!;
+          return (
+            <button key={gone} className="btn ghost" onClick={() => onWalkover(here, gone, true)}>
+              {full(gone)} left — {full(here)} wins
+            </button>
+          );
+        })}
+      </div>
+    </details>
+  );
+}
+
+/** A held first-round slot: put a checked-in late arrival in, or close it (the player waiting goes through on a bye). */
+function OpenSlotActions({ m, day, names, act, base }: { m: Match; day: MatchDay; names: Record<string, string>; act: (cmd: Command) => boolean; base: number }) {
+  const late = lateArrivals(day);
+  const waiting = (m.a ?? m.b)!;
+  const [pick, setPick] = useState(late[0]?.id ?? '');
+  const close = async () => {
+    if (await askConfirm(`Nobody for this open slot? ${names[waiting]} goes through on a bye.`, { ok: 'Close slot' })) act({ type: 'bracket.close', base, matchId: m.id });
+  };
+  return (
+    <>
+      <p className="sheet-why">This slot is held for a late arrival. {late.length ? 'Put someone who has checked in into it:' : 'Nobody is waiting for a slot yet — check the late player in (or register a walk-in) first.'}</p>
+      {late.length > 0 && (
+        <div className="sheet-missing">
+          <select aria-label="Who goes in" value={pick} onChange={(e) => setPick(e.target.value)}>
+            {late.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <button className="btn accent" disabled={!pick} onClick={() => pick && act({ type: 'bracket.place', base, matchId: m.id, side: m.a ? 'b' : 'a', playerId: pick })}>
+            Put in
+          </button>
+        </div>
+      )}
+      <button className="btn ghost block" onClick={() => void close()}>
+        Close the slot — {names[waiting]} gets a bye
+      </button>
+    </>
+  );
+}
+
 function MatchBody({ m, day, names, igns, hq, cmds, pendingText, onCheckIn, onClose }: Props & { m: Match }) {
   const all = day.matches;
   const st = matchState(m, day);
@@ -85,11 +151,14 @@ function MatchBody({ m, day, names, igns, hq, cmds, pendingText, onCheckIn, onCl
     const live = m.status === 'live';
     if (await askConfirm(live ? `Cancel ${no(m)} and send it back to the queue?` : `Undo the result of ${no(m)}? The score is cleared too.`, { ok: live ? 'Cancel match' : 'Undo result', danger: true })) act({ type: 'match.undo', base: cmds.base, matchId: m.id });
   };
-  const walkoverTo = async (winner: string, absent: string) => {
-    if (await askConfirm(`${names[absent]} is a no-show? ${names[winner]} advances by walkover.`, { ok: 'Walkover' })) finish(winner, { walkover: true });
+  const walkoverTo = async (winner: string, absent: string, left = false) => {
+    const q = left ? `${names[absent]} checked in but isn’t here to play? ${names[winner]} wins by walkover.` : `${names[absent]} didn’t come? ${names[winner]} wins by walkover — ${names[absent]} stays “not checked in”.`;
+    if (await askConfirm(q, { ok: 'Walkover' })) finish(winner, { walkover: true });
   };
 
   const total = roundCount(all);
+  const playing = currentRound(all);
+  const early = playing !== null && m.round > playing ? playing : null; // the round still being played, when this match is a later one
   const player = (id: string | null, side: 0 | 1) => {
     if (id) {
       const done = m.status === 'done';
@@ -180,6 +249,7 @@ function MatchBody({ m, day, names, igns, hq, cmds, pendingText, onCheckIn, onCl
       <fieldset className="sheet-actions" disabled={!!pend}>
         {st.kind === 'ready' && (
           <>
+            {early !== null && <p className="hint">{roundName(early, total)} isn’t finished yet, so Up next is holding this one. You can still call it now.</p>}
             <div className="label">Call to station</div>
             <div className="sheet-stations">
               {free.map(({ station, live }) => {
@@ -194,8 +264,11 @@ function MatchBody({ m, day, names, igns, hq, cmds, pendingText, onCheckIn, onCl
               })}
             </div>
             {!anyFree && <p className="hint warn">Every station is busy. Finish or cancel a live match first, or raise the station count on the Queue tab.</p>}
+            <NoShow m={m} names={names} onWalkover={walkoverTo} left />
           </>
         )}
+
+        {st.kind === 'openslot' && <OpenSlotActions m={m} day={day} names={names} act={act} base={cmds.base} />}
 
         {st.kind === 'busy' && st.busyWith && (
           <p className="sheet-why">
@@ -226,16 +299,9 @@ function MatchBody({ m, day, names, igns, hq, cmds, pendingText, onCheckIn, onCl
             })}
             {!hq && st.missing.some((id) => playerOf(id)?.phone || playerOf(id)?.phoneEnd) && <p className="hint">Check them in to see {st.missing.length === 2 ? 'their numbers' : 'their number'}.</p>}
             {st.kind === 'one-missing' ? (
-              (() => {
-                const here = m.a === st.missing[0] ? m.b! : m.a!;
-                return (
-                  <button className="link" onClick={() => walkoverTo(here, st.missing[0])}>
-                    No-show? Walkover → {names[here].split(' ')[0]}
-                  </button>
-                );
-              })()
+              <NoShow m={m} names={names} onWalkover={walkoverTo} absent={st.missing[0]} />
             ) : (
-              <p className="hint">Both missing has no agreed walkover rule — check one of them in, or wait.</p>
+              <p className="hint">If one of them is here, check that one in — then you can give them the win by walkover. Don’t check in someone who isn’t here.</p>
             )}
           </>
         )}

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { applyCommand, CommandError, dayVersion, validateCommand, type Command, type CommandContext } from '../src/lib/commands.ts';
 import { differentName, onSpotClash } from '../src/lib/tournament.ts';
 import { playerIdFor } from '../src/lib/phone.ts';
-import { computeQueue, nextOf, seedOrder, nextPow2 } from '../src/lib/bracket.ts';
+import { bracketMinutes, bracketShape, computeQueue, currentRound, maxOpenSlots, nextOf, roundProgress, seedOrder, nextPow2 } from '../src/lib/bracket.ts';
 import type { Match, Player, Store, TournamentEvent } from '../src/lib/types.ts';
 
 const event: TournamentEvent = { id: 'e1', name: 'Test Cup', date: '2026-10-23', games: [], collateral: [], gameReadyTarget: 0, minDownMbps: 0, createdAt: '2026-10-01T00:00:00.000Z' };
@@ -206,7 +206,7 @@ test('finish preconditions: winner must be a participant; done can’t be finish
   rejects(() => run(s, { type: 'match.undo', base: 0, matchId: m(s, 1, 0).id }), 'conflict', /no result to undo/);
 });
 
-test('walkover: pending match, winner checked in and opponent not; both absent → no walkover', () => {
+test('walkover: pending match, winner checked in (the opponent absent, or checked in and gone); both absent → no walkover; nobody is checked in by it', () => {
   const base = loaded(4, 2);
   const x = m(base, 0, 0);
   const only = (ids: string[]): Store => ({ ...base, day: { ...base.day, checkIn: Object.fromEntries(ids.map((p) => [p, 't'])) } });
@@ -215,7 +215,12 @@ test('walkover: pending match, winner checked in and opponent not; both absent �
   assert.equal(byId(s, x.id).status, 'done');
   assert.equal(m(s, 1, 0).a, x.a);
   rejects(() => run(only([]), { type: 'match.finish', base: 0, matchId: x.id, winner: x.a!, walkover: true }), 'conflict', /hasn’t checked in/);
-  rejects(() => run(only([x.a!, x.b!]), { type: 'match.finish', base: 0, matchId: x.id, winner: x.a!, walkover: true }), 'conflict', /play the match instead/);
+  assert.equal(s.day.checkIn[x.b!], undefined, 'the no-show stays not checked in');
+  // checked in, then left before playing: the one still here can take it by walkover too
+  const gone = run(only([x.a!, x.b!]), { type: 'match.finish', base: 0, matchId: x.id, winner: x.a!, walkover: true });
+  assert.deepEqual([byId(gone, x.id).winner, byId(gone, x.id).walkover], [x.a, true]);
+  // without the walkover flag a pending match still has to be called first
+  rejects(() => run(only([x.a!, x.b!]), { type: 'match.finish', base: 0, matchId: x.id, winner: x.a! }), 'conflict', /call it to a station first/);
   // undo a walkover clears the flag
   const u = run(s, { type: 'match.undo', base: 0, matchId: x.id });
   assert.equal(byId(u, x.id).walkover, undefined);
@@ -627,7 +632,7 @@ test('bracket.place: only first-round matches, only players on the list, and nob
 test('bracket.place: HQ only, and only from a device that has seen the latest bracket', () => {
   const s = slotted();
   const cmd = place(s, m(s, 0, 1).id, 'b', walkId(s));
-  rejects(() => run(s, cmd, desk()), 'forbidden', /can’t bracket\.place/);
+  rejects(() => run(s, cmd, desk()), 'forbidden', /Only HQ can move players/);
   rejects(() => run(s, place(s, m(s, 0, 1).id, 'b', walkId(s), { base: dayVersion(s) - 1 })), 'conflict', /changed on another device/);
   rejects(() => run(s, place(s, m(s, 0, 1).id, 'b', walkId(s), { base: dayVersion(s) + 1 })), 'conflict', /changed on another device/);
 });
@@ -700,7 +705,7 @@ test('bracket.place swap: refused when either match is live or played, or when a
 test('bracket.place swap: HQ only, and only from a device that has seen the latest bracket', () => {
   const s = slotted();
   const cmd = place(s, m(s, 0, 2).id, 'b', 'p1', { swap: true });
-  rejects(() => run(s, cmd, desk()), 'forbidden', /can’t bracket\.place/);
+  rejects(() => run(s, cmd, desk()), 'forbidden', /Only HQ can move players/);
   rejects(() => run(s, place(s, m(s, 0, 2).id, 'b', 'p1', { swap: true, base: dayVersion(s) - 1 })), 'conflict', /changed on another device/);
   rejects(() => run(s, place(s, m(s, 0, 2).id, 'b', 'p1', { swap: true, base: dayVersion(s) + 1 })), 'conflict', /changed on another device/);
 });
@@ -883,4 +888,125 @@ test('validateCommand: bracket.label needs 1–512 well-formed Toornament matche
   for (const bad of [undefined, null, [], 'x', Array.from({ length: 513 }, () => ok), [{ ...ok, label: '1.1.2' }], [{ ...ok, round: -1 }], [{ ...ok, id: '' }]])
     assert.throws(() => validateCommand({ type: 'bracket.label', base: 3, toornament: bad }), CommandError, JSON.stringify(bad)?.slice(0, 60));
   assert.throws(() => validateCommand({ type: 'bracket.label', toornament: [ok] }), CommandError, 'base is required');
+});
+
+test('rounds go one at a time: Up next holds a ready later-round match until the round is finished', () => {
+  // 8 players, 4 stations: round 1 is M1–M4.
+  let s = loaded(8, 4);
+  const r0 = [0, 1, 2, 3].map((i) => m(s, 0, i).id);
+  const go = (id: string, station: number) => (s = run(s, { type: 'match.start', base: dayVersion(s), matchId: id, station }));
+  const win = (id: string) => {
+    const x = byId(s, id);
+    s = run(s, { type: 'match.finish', base: dayVersion(s), matchId: id, winner: seedOf(s, x.a) < seedOf(s, x.b) ? x.a! : x.b! });
+  };
+  go(r0[0], 1);
+  go(r0[1], 2);
+  go(r0[2], 3);
+  win(r0[0]);
+  win(r0[1]); // the winners of M1 and M2 meet in round 2: ready, but round 1 still has M3 live and M4 to play
+  let q = computeQueue(s.day);
+  assert.equal(q.round, 0);
+  assert.deepEqual(q.ready.map((x) => x.match.id), [r0[3]], 'only round 1 is suggested');
+  assert.deepEqual(q.held.map((x) => x.match.id), [m(s, 1, 0).id], 'round 2 waits');
+  // a no-show in round 1 holds round 2 too
+  s = { ...s, day: { ...s.day, checkIn: Object.fromEntries(Object.entries(s.day.checkIn).filter(([pid]) => pid !== byId(s, r0[3]).a)) } };
+  q = computeQueue(s.day);
+  assert.deepEqual(q.ready, []);
+  assert.equal(q.held.length, 1);
+  assert.equal(currentRound(s.day.matches), 0);
+  // HQ / the admin can still start the held match by hand
+  go(m(s, 1, 0).id, 4);
+  assert.equal(byId(s, m(s, 1, 0).id).status, 'live');
+  // once round 1 is done, round 2 is what Up next calls
+  s = checkAll(s);
+  go(r0[3], 1);
+  win(r0[2]);
+  win(r0[3]);
+  q = computeQueue(s.day);
+  assert.equal(q.round, 1);
+  assert.deepEqual(q.ready.map((x) => x.match.id), [m(s, 1, 1).id]);
+  assert.deepEqual(q.held, []);
+  assert.deepEqual(roundProgress(s.day.matches), [
+    { round: 0, done: 4, live: 0, total: 4 },
+    { round: 1, done: 0, live: 1, total: 2 },
+    { round: 2, done: 0, live: 0, total: 1 },
+  ]);
+});
+
+test('round progress leaves byes out; the current round skips a round of only byes and is null when all is played', () => {
+  const s = loaded(5, 4); // 8-slot bracket: 3 byes in round 1, one real match
+  const p = roundProgress(s.day.matches);
+  assert.deepEqual(p[0], { round: 0, done: 0, live: 0, total: 1 });
+  assert.equal(currentRound(s.day.matches), 0);
+  const allDone = s.day.matches.map((x) => ({ ...x, status: 'done' as const }));
+  assert.equal(currentRound(allDone), null);
+});
+
+const asAdmin = () => ctx({ actor: { principal: 'a1', name: 'Rhea', role: 'admin' } });
+
+test('the builder: checked-in only, open slots held for late arrivals (no bye until filled or closed), size capped so no match is empty', () => {
+  // 10 on the list, 6 checked in, 2 open slots → a bracket of 8: seeds 1–6 play, seeds 7–8 are open slots facing seeds 2 and 1.
+  let s = run(emptyStore(4), { type: 'players.set', base: 0, players: players(10) });
+  s = { ...s, day: { ...s.day, checkIn: Object.fromEntries(['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map((p) => [p, 't'])) } };
+  const b = run(s, { type: 'bracket.build', base: dayVersion(s), checkedInOnly: true, open: 2 });
+  const r0 = b.day.matches.filter((x) => x.round === 0);
+  assert.equal(r0.length, 4);
+  const open = r0.filter((x) => x.open);
+  assert.deepEqual(open.map((x) => [x.a, x.b, x.status, !!x.bye]), [['p1', null, 'pending', false], ['p2', null, 'pending', false]]);
+  assert.ok(b.day.matches.every((x) => !['p7', 'p8', 'p9', 'p10'].includes(x.a ?? '') && !['p7', 'p8', 'p9', 'p10'].includes(x.b ?? '')), 'not checked in → not in the bracket');
+  assert.equal(b.day.players.length, 10, 'the list stays');
+  const q = computeQueue(b.day);
+  assert.deepEqual(q.open.map((x) => x.id), open.map((x) => x.id));
+  assert.equal(q.round, 0, 'open slots keep round 1 going');
+  // too many open slots for 6 players (a bracket of 16 would have empty matches)
+  rejects(() => run(s, { type: 'bracket.build', base: dayVersion(s), checkedInOnly: true, open: 3 }), 'invalid', /at most 2 open slots/);
+  rejects(() => run({ ...s, day: { ...s.day, checkIn: { p1: 't' } } }, { type: 'bracket.build', base: dayVersion(s), checkedInOnly: true }), 'invalid', /Only 1 player is checked in/);
+
+  // the desk fills an open slot with a late arrival who has checked in…
+  const late = { ...b, day: { ...b.day, checkIn: { ...b.day.checkIn, p9: 't' } } };
+  const filled = run(late, { type: 'bracket.place', base: dayVersion(late), matchId: open[0].id, side: 'b', playerId: 'p9' }, asAdmin());
+  assert.deepEqual([byId(filled, open[0].id).b, byId(filled, open[0].id).open, byId(filled, open[0].id).status], ['p9', undefined, 'pending']);
+  // …but not someone who hasn't, and the desk can't move anyone else
+  rejects(() => run(b, { type: 'bracket.place', base: dayVersion(b), matchId: open[0].id, side: 'b', playerId: 'p10' }, asAdmin()), 'conflict', /hasn’t checked in/);
+  rejects(() => run(late, { type: 'bracket.place', base: dayVersion(late), matchId: r0.find((x) => !x.open)!.id, side: 'a', playerId: 'p9' }, asAdmin()), 'forbidden', /open slot/);
+  // closing the other: its player goes through on a bye; round 1 can then finish
+  const closed = run(filled, { type: 'bracket.close', base: dayVersion(filled), matchId: open[1].id }, asAdmin());
+  const c = byId(closed, open[1].id);
+  assert.deepEqual([c.status, c.bye, c.winner, c.open], ['done', true, 'p2', undefined]);
+  rejects(() => run(closed, { type: 'bracket.close', base: dayVersion(closed) }), 'conflict', /no open slots/);
+  // close all at once
+  const all = run(b, { type: 'bracket.close', base: dayVersion(b) });
+  assert.ok(all.day.matches.every((x) => !x.open));
+  assert.equal(computeQueue(all.day).open.length, 0);
+});
+
+test('open slots: HQ replacing the player keeps the slot open; the desk may register a walk-in only while a slot is open; shuffle is repeatable', () => {
+  let s = run(emptyStore(4), { type: 'players.set', base: 0, players: players(5) });
+  s = checkAll(s);
+  const b = run(s, { type: 'bracket.build', base: dayVersion(s), open: 1 });
+  const o = b.day.matches.find((x) => x.open)!;
+  const side = o.a ? 'a' : 'b';
+  const moved = run(b, { type: 'bracket.place', base: dayVersion(b), matchId: o.id, side, playerId: null === o[side] ? 'p1' : o[side] === 'p5' ? 'p4' : 'p5', swap: true });
+  assert.equal(byId(moved, o.id).open, true, 'still held');
+  // walk-ins: allowed at the desk while a slot is open, refused once none are
+  const walk = run(b, { type: 'players.onspot', base: dayVersion(b), name: 'Late Walker', phone: '9811100000' }, asAdmin());
+  assert.ok(walk.day.players.some((p) => p.name === 'Late Walker'));
+  const shut = run(b, { type: 'bracket.close', base: dayVersion(b) });
+  rejects(() => run(shut, { type: 'players.onspot', base: dayVersion(shut), name: 'Later Walker', phone: '9811100001' }, asAdmin()), 'conflict', /on-spot registration is closed/);
+  // shuffle: the same command id gives the same bracket; the player list keeps its seeds
+  const c1 = ctx({ commandId: 'shuffle-1' });
+  const one = run(s, { type: 'bracket.build', base: dayVersion(s), shuffle: true }, c1);
+  const two = run(s, { type: 'bracket.build', base: dayVersion(s), shuffle: true }, { ...c1 });
+  assert.deepEqual(one.day.matches.map((x) => [x.a, x.b]), two.day.matches.map((x) => [x.a, x.b]));
+  assert.deepEqual(one.day.players.map((p) => p.seed), [1, 2, 3, 4, 5]);
+  rejects(() => run(s, { type: 'bracket.build', base: dayVersion(s), open: 1, pairs: [['p1', 'p2'], ['p3', 'p4']] }), 'invalid', /Pairings already say/);
+});
+
+test('bracket shape, open-slot cap and time estimate', () => {
+  assert.equal(bracketMinutes(12, 4, 4, 10), 50, '8 → 4 → 2 → 1 matches at 4 stations: 2 + 1 + 1 + 1 waves of 10 min');
+  assert.equal(bracketMinutes(10, 0, 2, 10), 50, '2 real first-round matches (1 wave), then 4 (2), 2 (1), 1 (1)');
+  assert.deepEqual(bracketShape(12, 4), { size: 16, byes: 0, rounds: 4, matches: 15, firstRound: 8 });
+  assert.deepEqual(bracketShape(10), { size: 16, byes: 6, rounds: 4, matches: 9, firstRound: 2 });
+  assert.deepEqual([2, 5, 6, 10, 12, 16, 17].map(maxOpenSlots), [2, 3, 2, 6, 4, 16, 15]);
+  assert.equal(maxOpenSlots(1), 0);
 });

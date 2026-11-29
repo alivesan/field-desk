@@ -290,7 +290,7 @@ function Bracket({ view, fetchedAt, stale }: { view: PublicBracketView; fetchedA
     const [name, ign, seed, key] = side === 0 ? [m.a, m.aIgn, m.aSeed, 'a'] : [m.b, m.bIgn, m.bSeed, 'b'];
     if (name === null) {
       const f = feederMatch(m, side, matches);
-      return <span className="pb-slot empty">{m.bye && m.round === 0 ? 'Bye' : f ? `Winner of ${matchLabel(f)}` : m.round === 0 ? '—' : 'To be decided'}</span>;
+      return <span className="pb-slot empty">{m.bye && m.round === 0 ? 'Bye' : m.open ? 'Open slot' : f ? `Winner of ${matchLabel(f)}` : m.round === 0 ? '—' : 'To be decided'}</span>;
     }
     const lit = seed !== null && seed === followed;
     const won = m.status === 'done' && !m.bye && m.winner === key;

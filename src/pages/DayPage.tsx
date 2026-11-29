@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { SteamCard } from '../components/SteamCard.tsx';
 import { discardWork, retryWork, sendCommand, updateStore, useApp, usePendingWork, useSync, type PendingWork } from '../lib/db.ts';
 import { storeCrumbs } from '../lib/admins.ts';
-import { computeQueue, matchNo, matchTitle, roundCount, roundName } from '../lib/bracket.ts';
+import { computeQueue, matchNo, matchTitle, roundCount, roundName, roundProgress, type RoundProgress } from '../lib/bracket.ts';
 import {
   checkInUrl,
   closeSelfCheckIn,
@@ -21,7 +21,7 @@ import { dayVersion, type Command } from '../lib/commands.ts';
 import { isPhone, MAX_IGN, normalizePhone, publicName } from '../lib/phone.ts';
 import { differentName, onSpotClash, tournamentCommand } from '../lib/tournament.ts';
 import { onSpotByPlayer } from '../lib/onspot.ts';
-import { feederOf, KIND_INFO, KIND_ORDER, matchState, maskedPhone, pathOf, phoneTail, roundInPlay, roundShort, slotKind, wireTone, type MatchKind, type SlotKind, type WireTone } from '../lib/day-ui.ts';
+import { feederOf, KIND_INFO, KIND_ORDER, lateArrivals, matchState, maskedPhone, pathOf, phoneTail, roundInPlay, roundShort, slotKind, wireTone, type MatchKind, type SlotKind, type WireTone } from '../lib/day-ui.ts';
 import { reducedMotion, useFreshIds } from '../lib/day-fx.ts';
 import { success, tap } from '../lib/haptics.ts';
 import type { Match, MatchDay, Player, Store, TournamentEvent } from '../lib/types.ts';
@@ -282,7 +282,9 @@ function describe(cmd: Command, day: MatchDay) {
     case 'match.undo':
       return m?.status === 'live' ? `Cancel ${L}` : `Undo ${L}`;
     case 'bracket.place':
-      return cmd.swap ? `Swap players into ${L}` : `Change the players in ${L}`;
+      return cmd.swap ? `Swap players into ${L}` : m?.open ? `Fill the open slot in ${L}` : `Change the players in ${L}`;
+    case 'bracket.close':
+      return m ? `Close the open slot in ${L}` : 'Close the open slots';
     case 'stations.set':
       return `Set stations to ${cmd.count}`;
     case 'bracket.load':
@@ -636,8 +638,8 @@ function OnSpotDesk({ day, cmds, hq, startOpen, onCheckIn }: { day: MatchDay; cm
     reset();
   };
 
-  // Once the bracket is out only HQ registers walk-ins (it places them); the server refuses the desk too.
-  if (!hq && day.matches.length > 0)
+  // Once the bracket is out only HQ registers walk-ins (it places them) — unless a slot is held open for a late arrival; the server checks too.
+  if (!hq && day.matches.length > 0 && !day.matches.some((m) => m.open && m.status === 'pending'))
     return (
       <div className="onspot-bar">
         <span className="hint">The bracket is out — on-spot registration is closed. Ask HQ if a player must be added.</span>
@@ -963,9 +965,15 @@ function QueueView({
     );
   };
 
+  const progress = roundProgress(day.matches);
+  const now = q.round === null ? undefined : progress.find((r) => r.round === q.round);
+  const left = progress.reduce((n, r) => n + r.total - r.done, 0);
+
   return (
     <div className="queue">
       {banner()}
+      {progress.length > 0 && <RoundStrip progress={progress} current={q.round} total={total} left={left} />}
+      {q.open.length > 0 && <OpenSlots day={day} open={q.open} names={names} cmds={cmds} label={label} />}
       <section>
         <div className="qhead">
           <h2>Stations</h2>
@@ -1039,7 +1047,22 @@ function QueueView({
             ))}
           </ol>
         ) : (
-          <p className="empty">No match has both players here yet.</p>
+          <p className="empty">{q.held.length && now ? `Nothing left to call in ${roundLabel(now.round, total)} — ${plural(now.total - now.done, 'match', 'matches')} still to finish.` : 'No match has both players here yet.'}</p>
+        )}
+        {q.held.length > 0 && now && (
+          <div className="qheld">
+            <span className="label">
+              Waiting for {roundLabel(now.round, total)} to finish · {plural(q.held.length, 'match', 'matches')} ready
+            </span>
+            <ul>
+              {q.held.map(({ match: m }) => (
+                <li key={m.id}>
+                  <span className="label">{label(m)}</span> {n(m.a)} <em>vs</em> {n(m.b)}
+                </li>
+              ))}
+            </ul>
+            <p className="hint">Rounds go one at a time. To start one of these early anyway, tap it on the Bracket tab.</p>
+          </div>
         )}
       </section>
 
@@ -1068,14 +1091,18 @@ function QueueView({
                     ))}
                     {present ? (
                       <button
-                        className="link"
-                        onClick={async () => (await askConfirm(`${names[missing[0]]} is a no-show? ${names[present]} advances by walkover.`, { ok: 'Walkover' })) && win(m, present, { walkover: true })}
+                        className="btn ghost"
+                        onClick={async () =>
+                          (await askConfirm(`${names[missing[0]]} didn’t come? ${names[present]} wins by walkover — ${names[missing[0]]} stays “not checked in”.`, { ok: 'Walkover' })) && win(m, present, { walkover: true })
+                        }
                       >
-                        Walkover → {names[present].split(' ')[0]}
+                        No-show: {names[present].split(' ')[0]} wins
                       </button>
                     ) : (
                       // Double no-show has no agreed policy yet (audit §6.4) — no fake walkover here.
-                      <span className="label warn">Both players missing</span>
+                      <span className="label warn" title="Check in whoever is here, then give them the walkover">
+                        Both players missing
+                      </span>
                     )}
                   </span>
                 </li>
@@ -1130,6 +1157,117 @@ const WireSample = ({ tone }: { tone: WireTone }) => (
 );
 
 /** The key above the chart: one entry per state a match card can be in, drawn exactly as on the cards. Collapsible, and remembers it on this device. */
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * First-round slots held for late arrivals: put a checked-in player in (earliest arrival first), or close the slot so the
+ * player waiting in it goes through on a bye. Round 1 can't finish while one is open, so it sits at the top of the queue.
+ */
+function OpenSlots({ day, open, names, cmds, label }: { day: MatchDay; open: Match[]; names: Record<string, string>; cmds: Cmds; label: (m: Match) => string }) {
+  const late = lateArrivals(day);
+  const [pick, setPick] = useState<Record<string, string>>({});
+  const fill = (m: Match, pid: string) => {
+    if (cmds.run({ type: 'bracket.place', base: cmds.base, matchId: m.id, side: m.a ? 'b' : 'a', playerId: pid })) toast(`${names[pid]} is in ${matchTitle(m, day.matches)}`);
+  };
+  const close = async (m?: Match) => {
+    const who = m ? names[(m.a ?? m.b)!] : '';
+    const q = m ? `Nobody for the open slot in ${matchTitle(m, day.matches)}? ${who} goes through on a bye.` : `Close all ${open.length} open slots? Each player waiting in one goes through on a bye, and late arrivals can no longer join.`;
+    if (await askConfirm(q, { ok: m ? 'Close slot' : 'Close all' })) cmds.run({ type: 'bracket.close', base: cmds.base, ...(m ? { matchId: m.id } : {}) });
+  };
+  return (
+    <section className="openslots" aria-label="Open slots">
+      <div className="qhead">
+        <h2>Open slots</h2>
+        {open.length > 1 && (
+          <button className="link" onClick={() => void close()}>
+            Close all
+          </button>
+        )}
+      </div>
+      <p className="hint">
+        {late.length
+          ? `${plural(late.length, 'late arrival is', 'late arrivals are')} checked in and waiting for a slot.`
+          : 'Held for late arrivals. Check someone in (or register a walk-in) and put them here — or close a slot if nobody is coming.'}
+      </p>
+      <ol className="qlist">
+        {open.map((m) => {
+          const waiting = (m.a ?? m.b)!;
+          const chosen = pick[m.id] ?? late[0]?.id ?? '';
+          const p = cmds.pendingFor(m.id);
+          return (
+            <li key={m.id}>
+              <span className="qn">◌</span>
+              <span className="qmain">
+                <span className="label">{label(m)}</span>
+                <span className="qpair">
+                  {names[waiting]} <em>vs</em> <span className="openslot-tag">open slot</span>
+                </span>
+              </span>
+              <span className="qside">
+                {p ? (
+                  <span className="label pending-tag">{pendingLabel(p, cmds.offline)}</span>
+                ) : (
+                  <>
+                    {late.length > 0 && (
+                      <>
+                        <select aria-label={`Who goes into ${matchTitle(m, day.matches)}`} value={chosen} onChange={(e) => setPick((x) => ({ ...x, [m.id]: e.target.value }))}>
+                          {late.map((pl) => (
+                            <option key={pl.id} value={pl.id}>
+                              {pl.name}
+                            </option>
+                          ))}
+                        </select>
+                        <button className="btn accent" disabled={!chosen} onClick={() => fill(m, chosen)}>
+                          Put in
+                        </button>
+                      </>
+                    )}
+                    <button className="btn ghost" onClick={() => void close(m)}>
+                      Close · bye
+                    </button>
+                  </>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+/** "Round 1", "Round 2"… then "Quarterfinals", "Semifinals", "Final". */
+const roundLabel = (r: number, total: number) => (total - r <= 3 ? roundName(r, total) : `Round ${r + 1}`);
+
+/** At a glance on the queue: each round done / being played / to come, and how many matches are left in all. */
+function RoundStrip({ progress, current, total, left }: { progress: RoundProgress[]; current: number | null; total: number; left: number }) {
+  const now = progress.find((r) => r.round === current);
+  return (
+    <section className="rstrip" aria-label="Rounds">
+      <p className="rstrip-line">
+        {now ? (
+          <>
+            <strong>{roundLabel(now.round, total)}</strong> · {now.done} of {now.total} played{now.live > 0 && ` · ${now.live} on now`} · <strong>{plural(left, 'match', 'matches')} left</strong> in all
+          </>
+        ) : (
+          <strong>Every match is played</strong>
+        )}
+      </p>
+      <ol className="rstrip-rounds">
+        {progress.map((r) => {
+          const state = r.done === r.total ? 'done' : r.round === current ? 'now' : 'later';
+          return (
+            <li key={r.round} className={cx('rstrip-round', state)} title={`${roundLabel(r.round, total)}: ${r.done} of ${r.total} played`}>
+              <b>{roundShort(r.round, total)}</b>
+              <span>{state === 'done' ? '✓' : `${r.done}/${r.total}`}</span>
+              <i style={{ ['--p' as string]: r.done / r.total }} />
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
 function BracketLegend() {
   const [open, setOpen] = useState(() => {
     try {
@@ -1310,7 +1448,7 @@ function BracketView({ store, names, igns, cmds, canReset, hq, onCheckIn }: { st
     const id = side === 0 ? m.a : m.b;
     const kind = slotKind(m, id, checkIn);
     const f = feederOf(m, side, matches);
-    const text = id ? names[id] : kind === 'bye' ? 'Bye' : f ? `Winner of ${no(f)}` : kind === 'open' ? '—' : 'TBD';
+    const text = id ? names[id] : kind === 'bye' ? 'Bye' : f ? `Winner of ${no(f)}` : kind === 'open' ? (m.open ? 'Open slot' : '—') : 'TBD';
     const tag = SLOT_TAG[kind];
     const lit = !!id && id === followed;
     return (

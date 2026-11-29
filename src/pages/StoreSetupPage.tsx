@@ -1,13 +1,13 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { discardWork, sendCommand, useApp, usePendingWork, useSync } from '../lib/db.ts';
 import { applyCommand, dayVersion, type Command, type CommandContext } from '../lib/commands.ts';
-import { buildBracket, matchNo, roundCount, roundName } from '../lib/bracket.ts';
+import { matchNo, roundCount, roundName } from '../lib/bracket.ts';
 import { cleanIgn, isPhone, MAX_IGN, normalizePhone, playerIdFor } from '../lib/phone.ts';
 import { storeFinished } from '../lib/done.ts';
 import { storeDate } from '../lib/recce.ts';
 import type { Match, MatchDay, OnSpotEntry, Player, Store, TournamentEvent } from '../lib/types.ts';
 import { cx, fmtDate } from '../lib/util.ts';
-import { askConfirm, Chip, NotFound, NumberField, PageHead, Shell, toast } from '../components/ui.tsx';
+import { askConfirm, Chip, NotFound, PageHead, Shell, toast } from '../components/ui.tsx';
 import { EmptyCard } from '../components/flair.tsx';
 import { AutoCheck, ToornamentImport } from '../components/ToornamentImport.tsx';
 import { RosterImport } from '../components/RosterImport.tsx';
@@ -16,6 +16,7 @@ import { Sheet } from '../components/Sheet.tsx';
 import { OnSpotList } from '../components/OnSpotList.tsx';
 import { PublicBracketLink } from '../components/PublicBracketLink.tsx';
 import { ResetWinners } from './WinnersPage.tsx';
+import { BracketBuilder } from '../components/BracketBuilder.tsx';
 import { useStoreName } from '../components/useStoreName.ts';
 import { onSpotByPlayer, onSpotOf, prettyPhone } from '../lib/onspot.ts';
 import '../styles/day.css';
@@ -118,7 +119,7 @@ function useRun(store: Store, event: TournamentEvent) {
   return { run, attempt, notice };
 }
 
-const SETUP: Record<string, string> = { 'event.finish': 'Finished', 'event.reopen': 'Reopen', 'players.set': 'Players', 'players.edit': 'Player', 'players.seed': 'Seeding', 'bracket.build': 'Bracket', 'bracket.reset': 'Bracket reset', 'bracket.load': 'Players & bracket', 'bracket.label': 'Toornament match numbers', 'onspot.mark': 'On-spot' };
+const SETUP: Record<string, string> = { 'event.finish': 'Finished', 'event.reopen': 'Reopen', 'players.set': 'Players', 'players.edit': 'Player', 'players.seed': 'Seeding', 'bracket.build': 'Bracket', 'bracket.close': 'Open slots', 'bracket.reset': 'Bracket reset', 'bracket.load': 'Players & bracket', 'bracket.label': 'Toornament match numbers', 'onspot.mark': 'On-spot' };
 
 /** This store's setup commands still on their way, or refused by the server. */
 function Work({ store }: { store: Store }) {
@@ -392,23 +393,11 @@ function PlayersStep({ store, event, campaign, onNext }: { store: Store; event: 
   );
 }
 
-/** "1 · Asha vs 8 · Dev" for round one, using the real seeding rules. */
-function firstRound(list: Player[]) {
-  if (list.length < 2) return [];
-  const seeded = list.map((p, i) => ({ ...p, seed: i + 1 }));
-  const name = new Map(seeded.map((p) => [p.id, `${p.seed} · ${p.name}`]));
-  return buildBracket(seeded, null, 'preview')
-    .filter((m) => m.round === 0)
-    .sort((a, b) => a.index - b.index)
-    .map((m) => ({ a: m.a ? name.get(m.a)! : 'Bye', b: m.b ? name.get(m.b)! : 'Bye' }));
-}
-
 /* ---------- 02 Bracket ---------- */
 
 function BracketStep({ store, event, onBack }: { store: Store; event: TournamentEvent; onBack: () => void }) {
   const { run, notice } = useRun(store, event);
   const day = store.day;
-  const [stations, setStations] = useState<number | null>(day.stations);
   const played = day.matches.filter((m) => !m.bye && m.status === 'done').length;
   const live = day.matches.filter((m) => m.status === 'live').length;
 
@@ -434,38 +423,18 @@ function BracketStep({ store, event, onBack }: { store: Store; event: Tournament
     );
 
   if (!day.matches.length) {
-    const preview = firstRound(bySeed(day.players));
     return (
       <>
         <ToornamentImport store={store} event={event} />
         <section className="setup-section fd-enter">
           {notice}
           <div className="setup-head">
-            <h2>Or build it from the player list</h2>
-          </div>
-          <p className="hint">
-            {day.players.length} players in the order of the player list (seed 1 first), single elimination.{' '}
+            <h2>Or build it here</h2>
             <button className="link" onClick={onBack}>
               Change players
             </button>
-          </p>
-          <div className="setup-preview">
-            <span className="label">First round</span>
-            <ol>
-              {preview.map((m, i) => (
-                <li key={i}>
-                  {m.a} <em>vs</em> {m.b}
-                </li>
-              ))}
-            </ol>
           </div>
-          <NumberField label="Stations (matches at once)" value={stations} min={1} max={64} onChange={setStations} />
-          <div className="submit-bar">
-            <span />
-            <button className="btn accent" onClick={() => run({ type: 'bracket.build', base: dayVersion(store), stations: stations ?? day.stations }, 'Bracket created')}>
-              Create bracket
-            </button>
-          </div>
+          <BracketBuilder day={day} stationsNow={day.stations} onBuild={(cmd) => run({ ...cmd, base: dayVersion(store) }, 'Bracket created')} />
         </section>
       </>
     );

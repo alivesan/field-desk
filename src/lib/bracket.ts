@@ -11,6 +11,35 @@ export function nextPow2(n: number) {
 
 export const isPow2 = (n: number) => n >= 1 && nextPow2(n) === n;
 
+/**
+ * How many first-round slots can be held open for late arrivals with `n` players in: the bracket may grow to at most 2n, so
+ * every first-round match still has someone in it (an open slot always faces a player). 10 players → 6 (a bracket of 16).
+ */
+export function maxOpenSlots(n: number): number {
+  if (n < 2) return 0;
+  let p = 1;
+  while (p * 2 <= 2 * n) p *= 2;
+  return p - n;
+}
+
+/** The shape a bracket of `players` with `open` held slots takes: its size, the byes, rounds and real matches (open slots counted as matches). */
+export function bracketShape(players: number, open = 0) {
+  const size = Math.max(2, nextPow2(players + open));
+  const byes = size - players - open;
+  return { size, byes, rounds: Math.log2(size), matches: size - 1 - byes, firstRound: size / 2 - byes };
+}
+
+/**
+ * About how long the bracket takes, in minutes: round by round, its matches in waves of `stations`, `perMatch` minutes a wave.
+ * Byes take no time; open slots are counted as matches (they may be played).
+ */
+export function bracketMinutes(players: number, open: number, stations: number, perMatch: number): number {
+  const { size, firstRound } = bracketShape(players, open);
+  let total = Math.ceil(firstRound / Math.max(1, stations)) * perMatch;
+  for (let n = size / 4; n >= 1; n /= 2) total += Math.ceil(n / Math.max(1, stations)) * perMatch;
+  return total;
+}
+
 /** Standard seeding positions: 8 -> [1,8,4,5,2,7,3,6], so top seeds meet last and byes go to top seeds. */
 export function seedOrder(size: number): number[] {
   let order = [1];
@@ -163,19 +192,25 @@ const sortErrors = (e: FeedError[]) => e.sort((x, y) => x.line - y.line);
  * The full bracket for these players. Match ids are `${idPrefix}-${round}-${index}` when a
  * prefix is given (server commands: deterministic), else random (demo data).
  */
-export function buildBracket(players: Player[], pairs?: [string | null, string | null][] | null, idPrefix?: string): Match[] {
+export function buildBracket(players: Player[], pairs?: [string | null, string | null][] | null, idPrefix?: string, open = 0): Match[] {
   let first: [string | null, string | null][];
+  const held = new Set<number>(); // first-round matches whose empty side is an open slot
   if (pairs) {
     first = pairs;
   } else {
-    const size = Math.max(2, nextPow2(players.length));
+    // Seeds 1..n are the players, n+1..n+open the open slots (they meet the strongest players after the byes), the rest byes.
+    const n = players.length;
+    const size = Math.max(2, nextPow2(n + open));
     const bySeed = [...players].sort((x, y) => x.seed - y.seed);
     const order = seedOrder(size);
     first = [];
-    for (let i = 0; i < size; i += 2) first.push([bySeed[order[i] - 1]?.id ?? null, bySeed[order[i + 1] - 1]?.id ?? null]);
+    for (let i = 0; i < size; i += 2) {
+      first.push([bySeed[order[i] - 1]?.id ?? null, bySeed[order[i + 1] - 1]?.id ?? null]);
+      if ([order[i], order[i + 1]].some((s) => s > n && s <= n + open)) held.add(i / 2);
+    }
   }
   const id = (r: number, i: number) => (idPrefix ? `${idPrefix}-${r}-${i}` : uid());
-  const matches = first.map(([a, b], i) => blank(id(0, i), 0, i, a, b));
+  const matches = first.map(([a, b], i) => (held.has(i) && !!a !== !!b ? { ...blank(id(0, i), 0, i, a, b), open: true as const } : blank(id(0, i), 0, i, a, b)));
   const rounds = Math.log2(first.length * 2);
   for (let r = 1; r < rounds; r++) for (let i = 0; i < first.length / 2 ** r; i++) matches.push(blank(id(r, i), r, i, null, null));
   return resolve(matches).matches;
@@ -195,7 +230,7 @@ export function resolve(input: Match[]): { matches: Match[]; disturbed: Match[] 
   for (let r = 0; r < rounds; r++) {
     for (const x of m.filter((x) => x.round === r)) {
       if (r === 0) {
-        if (!!x.a !== !!x.b && x.status === 'pending') Object.assign(x, { winner: x.a ?? x.b, status: 'done', bye: true });
+        if (!!x.a !== !!x.b && x.status === 'pending' && !x.open) Object.assign(x, { winner: x.a ?? x.b, status: 'done', bye: true });
         continue;
       }
       const a = at.get(`${r - 1}:${x.index * 2}`)?.winner ?? null;
@@ -245,19 +280,44 @@ export interface QueueItem {
   since: string; // when both players became available
 }
 
+/** The round Up next calls from: the earliest with a match still to play (byes don't count); null once every match is played. */
+export function currentRound(matches: Match[]): number | null {
+  const open = matches.filter((m) => !m.bye && m.status !== 'done');
+  return open.length ? Math.min(...open.map((m) => m.round)) : null;
+}
+
+export interface RoundProgress {
+  round: number;
+  done: number; // played (byes left out)
+  live: number;
+  total: number; // real matches in the round
+}
+
+/** Each round with real matches in it: how many are played, being played, and in all — for the progress strip. */
+export function roundProgress(matches: Match[]): RoundProgress[] {
+  return Array.from({ length: roundCount(matches) }, (_, round) => {
+    const real = matches.filter((m) => m.round === round && !m.bye);
+    return { round, done: real.filter((m) => m.status === 'done').length, live: real.filter((m) => m.status === 'live').length, total: real.length };
+  }).filter((r) => r.total > 0);
+}
+
 export interface Queue {
   live: Match[];
-  ready: QueueItem[]; // both players checked in, not playing — call these next, in order
+  ready: QueueItem[]; // both players checked in, not playing, in the round being played — call these next, in order
+  held: QueueItem[]; // ready too, but in a later round: Up next waits until `round` is finished (HQ / the admin can still start one from the bracket)
+  round: number | null; // the round being played (currentRound)
   waiting: { match: Match; missing: string[] }[]; // opponent known but someone hasn't checked in
   upcoming: Match[]; // waiting on another match's result
   freeStations: number[];
   champion: string | null;
+  open: Match[]; // first-round slots held for late arrivals: fill one, or close it (a bye) — the round can't finish until they are
 }
 
 /**
  * Who should play next. A match is ready when both players are known and checked in.
- * Ready matches are called earliest round first (keeps the bracket moving evenly),
- * then by who has been waiting longest, then bracket order.
+ * Rounds are played one at a time: only the round being played (the earliest with a match left) is
+ * suggested; ready matches of later rounds wait in `held` until it is finished. Within the round, who
+ * has been waiting longest goes first, then bracket order.
  */
 export function computeQueue(day: MatchDay): Queue {
   const { matches, checkIn } = day;
@@ -270,10 +330,13 @@ export function computeQueue(day: MatchDay): Queue {
   const live = matches.filter((m) => m.status === 'live').sort((x, y) => (x.station ?? 0) - (y.station ?? 0));
   const busy = new Set(live.flatMap((m) => [m.a, m.b]));
   const open = matches.filter((m) => m.status === 'pending' && m.a && m.b);
-  const ready = open
+  const round = currentRound(matches);
+  const candidates = open
     .filter((m) => checkIn[m.a!] && checkIn[m.b!] && !busy.has(m.a) && !busy.has(m.b))
     .map((match) => ({ match, since: [availableSince(match.a!), availableSince(match.b!)].sort().pop()! }))
     .sort((x, y) => x.match.round - y.match.round || x.since.localeCompare(y.since) || x.match.index - y.match.index);
+  const ready = candidates.filter((x) => x.match.round === round);
+  const held = candidates.filter((x) => x.match.round !== round);
   const waiting = open
     .filter((m) => !checkIn[m.a!] || !checkIn[m.b!])
     .map((match) => ({ match, missing: [match.a!, match.b!].filter((p) => !checkIn[p]) }));
@@ -283,5 +346,6 @@ export function computeQueue(day: MatchDay): Queue {
   const freeStations = Array.from({ length: day.stations }, (_, i) => i + 1).filter((s) => !used.has(s));
   const final = matches.find((m) => m.round === roundCount(matches) - 1);
 
-  return { live, ready, waiting, upcoming, freeStations, champion: final?.winner ?? null };
+  const openSlots = matches.filter((m) => m.open && m.status === 'pending').sort((x, y) => x.index - y.index);
+  return { live, ready, held, round, waiting, upcoming, freeStations, champion: final?.winner ?? null, open: openSlots };
 }

@@ -19,7 +19,7 @@
  */
 import type { Match, MatchDay, OnSpotEntry, Player, Store, WinnerDetails, Winners } from './types.ts';
 import { CommandError, type Command, type CommandContext, type Role } from './command-types.ts';
-import { buildBracket, isPow2, matchNo, nextOf, reopened, resolve, roundCount } from './bracket.ts';
+import { buildBracket, isPow2, matchNo, maxOpenSlots, nextOf, reopened, resolve, roundCount } from './bracket.ts';
 import { onSpotPlayer } from './onspot.ts';
 import { cleanIgn, isPhone, MAX_IGN, normalizePhone, playerIdFor } from './phone.ts';
 import { cleanWinnerInput, finalOf, finalResult } from './winnerInput.ts';
@@ -32,7 +32,8 @@ export const TOURNAMENT_COMMANDS: Record<string, Role[]> = {
   'players.set': ['super'],
   'players.seed': ['super'],
   'bracket.build': ['super'],
-  'bracket.place': ['super'], // a first-round slot, before that match is played — e.g. a late walk-in HQ has put on Toornament; `swap` trades two slots
+  'bracket.place': ['super', 'admin'], // a first-round slot, before that match is played — e.g. a late walk-in HQ has put on Toornament; `swap` trades two slots. The desk only fills an open slot with a checked-in player
+  'bracket.close': ['super', 'admin'], // an open slot nobody came for becomes a bye
   'stations.set': ['super', 'admin'],
   'match.start': ['super', 'admin'],
   'match.finish': ['super', 'admin'],
@@ -51,6 +52,7 @@ export const TOURNAMENT_COMMANDS: Record<string, Role[]> = {
 
 const conflict = (msg: string) => new CommandError('conflict', msg);
 const invalid = (msg: string) => new CommandError('invalid', msg);
+const forbidden = (msg: string) => new CommandError('forbidden', msg);
 
 export function tournamentCommand(store: Store, cmd: Command, ctx: CommandContext): Store {
   const day = store.day;
@@ -85,14 +87,18 @@ export function tournamentCommand(store: Store, cmd: Command, ctx: CommandContex
       if (cmd.base !== version) throw conflict(staleMsg);
       underway(day, 'building a new bracket');
       if (day.players.length < 2) throw invalid('A bracket needs at least 2 players — add them in Players first.');
-      const players = [...day.players].sort((a, b) => a.seed - b.seed);
       const stations = cmd.stations ?? day.stations;
       if (!Number.isInteger(stations) || stations < 1 || stations > 64) throw invalid('Stations must be a whole number 1–64.');
-      next = { ...day, matches: buildBracket(players, checkedPairs(players, cmd.pairs, (p) => isWalkIn(day, p)), ctx.commandId), stations };
+      next = { ...day, matches: built(day, cmd, ctx), stations };
       break;
     }
+    case 'bracket.close':
+      if (cmd.base !== version) throw conflict(staleMsg);
+      next = closeSlots(day, cmd.matchId);
+      break;
     case 'bracket.place':
       if (cmd.base !== version) throw conflict(staleMsg);
+      if (ctx.actor.role !== 'super') deskFill(day, cmd);
       next = place(day, cmd);
       break;
     case 'stations.set':
@@ -335,7 +341,9 @@ function onSpot(day: MatchDay, cmd: Extract<Command, { type: 'players.onspot' }>
   const record = day.onSpot ?? [];
   const entryId = `os-${ctx.commandId}`;
   if (record.some((e) => e.id === entryId)) return day; // already applied (a device re-running its own pending command)
-  if (day.matches.length > 0 && ctx.actor.role !== 'super') throw conflict('The bracket is out, so on-spot registration is closed here. Ask HQ to add a player.');
+  // Once the bracket is out the desk registers walk-ins only while a slot is held open for them (they go in with bracket.place).
+  if (day.matches.length > 0 && ctx.actor.role !== 'super' && !day.matches.some((m) => m.open && m.status === 'pending'))
+    throw conflict('The bracket is out, so on-spot registration is closed here. Ask HQ to add a player.');
   const raw = typeof cmd.name === 'string' ? cmd.name.replace(/\s+/g, ' ').trim() : '';
   if (!raw) throw invalid('Type the player’s name.');
   if (raw.length > MAX_NAME) throw invalid(`Keep the name to ${MAX_NAME} characters.`);
@@ -554,6 +562,56 @@ function clearWinners(day: MatchDay): MatchDay {
  * With `swap`, a player who already has a first-round slot moves here and whoever was here (or nobody)
  * takes their old slot; both matches must be changeable and neither may be left empty.
  */
+/**
+ * bracket.build: the players in seed order — only those checked in when HQ asks — shuffled first when asked (from the command id,
+ * so the server and the device that sent it get the same order), with `open` first-round slots held for late arrivals.
+ */
+function built(day: MatchDay, cmd: Extract<Command, { type: 'bracket.build' }>, ctx: CommandContext): Match[] {
+  let players = [...day.players].sort((a, b) => a.seed - b.seed);
+  const open = cmd.open ?? 0;
+  if (cmd.pairs) {
+    if (cmd.checkedInOnly || open || cmd.shuffle) throw invalid('Pairings already say who plays whom — no open slots, shuffling or check-in filter with them.');
+    return buildBracket(players, checkedPairs(players, cmd.pairs, (p) => isWalkIn(day, p)), ctx.commandId);
+  }
+  if (cmd.checkedInOnly) players = players.filter((p) => day.checkIn[p.id]);
+  if (players.length < 2) throw invalid(`Only ${players.length} player${players.length === 1 ? ' is' : 's are'} checked in — a bracket needs at least 2. Check players in, or build with everyone on the list.`);
+  if (!Number.isInteger(open) || open < 0) throw invalid('Open slots must be a whole number.');
+  const most = maxOpenSlots(players.length);
+  if (open > most) throw invalid(`With ${players.length} players there can be at most ${most} open slot${most === 1 ? '' : 's'} — every first-round match needs someone in it.`);
+  if (cmd.shuffle) {
+    let h = 2166136261;
+    for (const ch of ctx.commandId) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    const rand = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296;
+    for (let i = players.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [players[i], players[j]] = [players[j], players[i]];
+    }
+  }
+  // The bracket's seeds are positions in this order; the player list (and its seeds) stays as it is.
+  return buildBracket(players.map((p, i) => ({ ...p, seed: i + 1 })), null, ctx.commandId, open);
+}
+
+/** bracket.close: the open slot (or every one) nobody came for — its player goes through on a bye. */
+function closeSlots(day: MatchDay, matchId?: string): MatchDay {
+  const targets = matchId ? [find(day, matchId)] : day.matches.filter((m) => m.open && m.status === 'pending');
+  if (!targets.length) throw conflict('There are no open slots left.');
+  for (const m of targets) if (!m.open || m.status !== 'pending') throw conflict(`${label(day, m)} has no open slot any more — the list changed on another device.`);
+  return withMatches(
+    day,
+    targets.map((m) => {
+      const { open: _open, ...rest } = m;
+      return rest;
+    }),
+  );
+}
+
+/** What the desk may do with bracket.place: put a checked-in player who isn't in the bracket into an open slot. Everything else is HQ's. */
+function deskFill(day: MatchDay, cmd: Extract<Command, { type: 'bracket.place' }>) {
+  const m = find(day, cmd.matchId);
+  if (!m.open || m.status !== 'pending' || m[cmd.side] !== null || cmd.swap || !cmd.playerId) throw forbidden('Only HQ can move players in the bracket — the desk can put a late arrival into an open slot.');
+  if (!day.checkIn[cmd.playerId]) throw conflict(`${who(day, cmd.playerId)} hasn’t checked in yet — check them in first.`);
+}
+
 function place(day: MatchDay, cmd: Extract<Command, { type: 'bracket.place' }>): MatchDay {
   const m = find(day, cmd.matchId);
   if (cmd.side !== 'a' && cmd.side !== 'b') throw invalid('Pick a side of the match.');
@@ -569,8 +627,11 @@ function place(day: MatchDay, cmd: Extract<Command, { type: 'bracket.place' }>):
     if (into && cmd.swap) return swapSlots(day, m, cmd.side, into, id);
     if (into) throw conflict(`${who(day, id)} is already in ${label(day, into)}. Empty that slot first.`);
   }
-  return withMatch(day, { ...reopened(m), [cmd.side]: cmd.playerId });
+  return withMatch(day, keepOpen(m, { ...reopened(m), [cmd.side]: cmd.playerId }));
 }
+
+/** A held slot stays open while its side is still empty (HQ replaced the other player); once filled it is an ordinary match. */
+const keepOpen = (was: Match, now: Match): Match => (was.open && !!now.a !== !!now.b ? { ...now, open: true } : now);
 
 /** A first-round match whose players can still change: not played yet (or a bye). */
 function changeable(day: MatchDay, m: Match) {
@@ -586,10 +647,7 @@ function swapSlots(day: MatchDay, m: Match, side: 'a' | 'b', from: Match, id: st
   if (from.id === m.id) return withMatch(day, { ...reopened(m), a: m.b, b: m.a }); // top and bottom of one match
   const other = m[side];
   if (!other && !(fromSide === 'a' ? from.b : from.a)) throw invalid('A match needs at least one player.');
-  return withMatches(day, [
-    { ...reopened(m), [side]: id },
-    { ...reopened(from), [fromSide]: other },
-  ]);
+  return withMatches(day, [keepOpen(m, { ...reopened(m), [side]: id }), keepOpen(from, { ...reopened(from), [fromSide]: other })]);
 }
 
 /* ---------- stations.set ---------- */
@@ -635,11 +693,11 @@ function finish(day: MatchDay, cmd: Extract<Command, { type: 'match.finish' }>, 
   if (cmd.winner !== m.a && cmd.winner !== m.b) throw conflict(`${who(day, cmd.winner)} isn’t playing in ${L} (${pairing(day, m)}).`);
   const score = typeof cmd.score === 'string' ? cmd.score.trim() : '';
   if (score.length > 40) throw invalid('Keep the score short (40 characters).');
-  const loser = cmd.winner === m.a ? m.b : m.a;
   if (m.status === 'pending') {
     if (!cmd.walkover) throw conflict(`${L} hasn’t started — call it to a station first.`);
+    // The winner must be here. The other may be checked in and gone (left before playing): the desk confirms that on screen,
+    // so nobody has to check in an absent player — or keep a gone one "here" — to get the result recorded.
     if (!day.checkIn[cmd.winner]) throw conflict(`${who(day, cmd.winner)} hasn’t checked in, so can’t advance by walkover.`);
-    if (day.checkIn[loser]) throw conflict(`${who(day, loser)} has checked in — play the match instead of a walkover.`);
   }
   const done: Match = { ...m, winner: cmd.winner, status: 'done', endedAt: ctx.now, score, walkover: !!cmd.walkover };
   if (!done.walkover) delete done.walkover;

@@ -97,6 +97,11 @@ export function validateCommand(input: unknown): Command {
     case 'bracket.build':
       if (c.stations !== undefined) int('stations', 1, 64);
       if (c.pairs !== undefined && c.pairs !== null && !Array.isArray(c.pairs)) throw new CommandError('invalid', 'pairs must be a list');
+      if (c.open !== undefined) int('open', 0, 128);
+      for (const k of ['checkedInOnly', 'shuffle']) if (c[k] !== undefined && c[k] !== true) throw new CommandError('invalid', `${k} must be true`);
+      break;
+    case 'bracket.close':
+      if (c.matchId !== undefined) str('matchId');
       break;
     case 'players.onspot':
       str('name');

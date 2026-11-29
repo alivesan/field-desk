@@ -48,7 +48,7 @@ export const telFor = (p: Pick<Player, 'phone' | 'phoneEnd'>, checkedIn: boolean
 
 /* ---------- a match ---------- */
 
-export type MatchKind = 'bye' | 'done' | 'live' | 'ready' | 'busy' | 'one-missing' | 'both-missing' | 'waiting';
+export type MatchKind = 'bye' | 'done' | 'live' | 'ready' | 'busy' | 'one-missing' | 'both-missing' | 'waiting' | 'openslot';
 
 export interface MatchState {
   kind: MatchKind;
@@ -61,6 +61,7 @@ export function matchState(m: Match, day: Pick<MatchDay, 'checkIn' | 'matches'>)
   if (m.bye) return { kind: 'bye', missing: [] };
   if (m.status === 'done') return { kind: 'done', missing: [] };
   if (m.status === 'live') return { kind: 'live', missing: [] };
+  if (m.open && !!m.a !== !!m.b) return { kind: 'openslot', missing: [] };
   if (!m.a || !m.b) return { kind: 'waiting', missing: [] };
   const missing = [m.a, m.b].filter((p) => !day.checkIn[p]);
   if (missing.length === 2) return { kind: 'both-missing', missing };
@@ -84,10 +85,11 @@ export const KIND_INFO: Record<MatchKind, KindInfo> = {
   waiting: { glyph: '…', label: 'Waiting', hint: 'Needs an earlier result first.' },
   busy: { glyph: '◷', label: 'Busy', hint: 'Both here, one is still playing.' },
   bye: { glyph: '–', label: 'Bye', hint: 'No opponent — goes through.' },
+  openslot: { glyph: '◌', label: 'Open slot', hint: 'Held for a late arrival — put one in, or close it (a bye).' },
 };
 
 /** Legend order: what an admin acts on first. */
-export const KIND_ORDER: MatchKind[] = ['ready', 'one-missing', 'both-missing', 'live', 'done', 'waiting', 'busy', 'bye'];
+export const KIND_ORDER: MatchKind[] = ['ready', 'one-missing', 'both-missing', 'openslot', 'live', 'done', 'waiting', 'busy', 'bye'];
 
 /* ---------- a slot (one player's line in a match) ---------- */
 
@@ -99,6 +101,12 @@ export function slotKind(m: Match, id: string | null, checkIn: Record<string, st
   if (m.bye) return 'adv';
   if (m.status === 'done') return m.winner === id ? 'won' : 'lost';
   return checkIn[id] ? 'here' : 'away';
+}
+
+/** Checked-in players with no place in the bracket — who can take an open slot, earliest arrival first. */
+export function lateArrivals(day: Pick<MatchDay, 'players' | 'checkIn' | 'matches'>): Player[] {
+  const placed = new Set(day.matches.flatMap((m) => [m.a, m.b]));
+  return day.players.filter((p) => day.checkIn[p.id] && !placed.has(p.id)).sort((a, b) => (day.checkIn[a.id] ?? '').localeCompare(day.checkIn[b.id] ?? ''));
 }
 
 /** The earlier match whose winner fills this side (round 0 has none). */
