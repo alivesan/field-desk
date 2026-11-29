@@ -101,7 +101,7 @@ export function ReccePage({ storeId }: { storeId: string }) {
             <dt>Address</dt>
             <dd>
               {store.address || <span className="muted">HQ will add this</span>}
-              {store.mapsUrl && (
+              {store.mapsUrl && /^https?:\/\//i.test(store.mapsUrl) && (
                 <a className="maps" href={store.mapsUrl} target="_blank" rel="noreferrer">
                   Open in Maps ↗
                 </a>

@@ -158,9 +158,13 @@ function WorkList({ items, stores }: { items: PendingWork[]; stores: Record<stri
             {(w.error || w.note) && <p className="syncs-why">{w.error ?? w.note}</p>}
             {stuck && (
               <div className="syncs-actions">
-                <button type="button" className="link" onClick={() => retryWork(w.id)}>
-                  {w.held ? 'Send as me' : 'Retry'}
-                </button>
+                {/* A refused action was checked against what changed meanwhile: sending the same thing again can only be refused again
+                    (or replay something stale), so it gets Discard only — redo it from the screen if it's still wanted. */}
+                {(w.held || !(w.kind === 'cmd' && w.state === 'conflict')) && (
+                  <button type="button" className="link" onClick={() => retryWork(w.id)}>
+                    {w.held ? 'Send as me' : 'Retry'}
+                  </button>
+                )}
                 <button type="button" className="link warn" onClick={async () => (await askConfirm('Discard this? It will not reach the server. Export first if you might need it.', { ok: 'Discard', danger: true })) && discardWork(w.id)}>
                   Discard
                 </button>

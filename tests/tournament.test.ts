@@ -1010,3 +1010,25 @@ test('bracket shape, open-slot cap and time estimate', () => {
   assert.deepEqual([2, 5, 6, 10, 12, 16, 17].map(maxOpenSlots), [2, 3, 2, 6, 4, 16, 15]);
   assert.equal(maxOpenSlots(1), 0);
 });
+
+test('a late tap from another device never overrides what happened meanwhile (from / winner on finish and undo)', () => {
+  // A cancels a live match offline; B records the result first → A's cancel is refused, the result stays.
+  let s = loaded(4);
+  const m1 = m(s, 0, 0).id;
+  s = run(s, { type: 'match.start', base: dayVersion(s), matchId: m1, station: 1 });
+  const done = run(s, { type: 'match.finish', base: dayVersion(s), matchId: m1, winner: 'p1', score: '2-1', from: 'live' });
+  rejects(() => run(done, { type: 'match.undo', base: dayVersion(s), matchId: m1, from: 'live' }), 'conflict', /changed on another device — it already has a result — Player 1 won/);
+  // A walkover tapped while it was waiting lands after it was called → refused, the match plays on.
+  const waiting = loaded(4);
+  const w1 = m(waiting, 0, 0).id;
+  const called = run(waiting, { type: 'match.start', base: dayVersion(waiting), matchId: w1, station: 1 });
+  rejects(() => run(called, { type: 'match.finish', base: dayVersion(waiting), matchId: w1, winner: 'p4', walkover: true, from: 'pending' }), 'conflict', /being played on station 1/);
+  // An undo of "P1 won" after it was already corrected to P4 → refused; the correction stays.
+  const corrected = run(run(run(done, { type: 'match.undo', base: dayVersion(done), matchId: m1, from: 'done', winner: 'p1' }), { type: 'match.start', base: 0, matchId: m1, station: 1 }), { type: 'match.finish', base: 0, matchId: m1, winner: 'p4', from: 'live' });
+  rejects(() => run(corrected, { type: 'match.undo', base: dayVersion(done), matchId: m1, from: 'done', winner: 'p1' }), 'conflict', /Player 4 won/);
+  assert.equal(run(corrected, { type: 'match.undo', base: dayVersion(corrected), matchId: m1, from: 'done', winner: 'p4' }).day.matches.find((x) => x.id === m1)!.status, 'pending');
+  // Commands from an older app (no `from`) keep working.
+  assert.equal(byId(run(done, { type: 'match.undo', base: dayVersion(done), matchId: m1 }), m1).status, 'pending');
+  rejects(() => validateCommand({ type: 'match.undo', base: 0, matchId: m1, from: 'pending' }), 'invalid');
+  rejects(() => validateCommand({ type: 'toString', base: 0 }), 'invalid', /unknown command type/);
+});

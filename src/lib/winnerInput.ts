@@ -99,6 +99,7 @@ export function winnersState(day: MatchDay): WinnersState {
   const w = day.winners;
   if (w?.manual) return { kind: 'manual', missing: !detailsComplete(w) };
   if (!w) return result ? { kind: 'collect', result } : { kind: 'none' };
-  if (!result || result.winner !== w.winner.playerId || result.runnerUp !== w.runnerUp.playerId) return { kind: 'stale' };
+  // Same test as HQ's Winners page (winners.ts): a rebuilt bracket's final is a new match even with the same two players.
+  if (!result || w.finalMatchId !== result.match.id || result.winner !== w.winner.playerId || result.runnerUp !== w.runnerUp.playerId) return { kind: 'stale' };
   return { kind: 'saved', result, missing: !detailsComplete(w) };
 }

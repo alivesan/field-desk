@@ -54,6 +54,17 @@ test('winners.clear removes day.winners and nothing else; the admin collects aga
   assert.equal(again.day.winners?.winner.realName, 'Bilal K');
 });
 
+test('after a reset and rebuild, details saved for the old final are stale on the match-day page too — even with the same two players and the same winner', () => {
+  const s = withWinners();
+  const reset = run(s, { type: 'bracket.reset', base: dayVersion(s) });
+  const rebuilt = run(reset, { type: 'bracket.build', base: dayVersion(reset) });
+  const m = rebuilt.day.matches[0];
+  assert.notEqual(m.id, s.day.winners!.finalMatchId);
+  const started = run(rebuilt, { type: 'match.start', base: 0, matchId: m.id, station: 1 }, ctx('admin', 'Rhea'));
+  const done = run(started, { type: 'match.finish', base: 0, matchId: m.id, winner: 'p2' }, ctx('admin', 'Rhea'));
+  assert.equal(winnersState(done.day).kind, 'stale', 'HQ’s Winners page says “bracket changed”; the desk must be asked to save again');
+});
+
 test('base is informational, and details left over from a reset final can be cleared too', () => {
   const s = withWinners();
   assert.doesNotThrow(() => run(s, { type: 'winners.clear', base: 0 }));

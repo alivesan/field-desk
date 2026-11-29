@@ -145,11 +145,11 @@ function MatchBody({ m, day, names, igns, hq, cmds, pendingText, onCheckIn, onCl
   const call = (station: number) => act({ type: 'match.start', base: cmds.base, matchId: m.id, station }) && tap();
   const finish = (winner: string, opts: { walkover?: boolean; score?: string } = {}) => {
     const s = opts.score?.trim();
-    if (act({ type: 'match.finish', base: cmds.base, matchId: m.id, winner, ...(s ? { score: s } : {}), ...(opts.walkover ? { walkover: true } : {}) })) success();
+    if (act({ type: 'match.finish', base: cmds.base, matchId: m.id, winner, ...(s ? { score: s } : {}), ...(opts.walkover ? { walkover: true } : {}), ...(m.status !== 'done' ? { from: m.status } : {}) })) success();
   };
   const undo = async () => {
     const live = m.status === 'live';
-    if (await askConfirm(live ? `Cancel ${no(m)} and send it back to the queue?` : `Undo the result of ${no(m)}? The score is cleared too.`, { ok: live ? 'Cancel match' : 'Undo result', danger: true })) act({ type: 'match.undo', base: cmds.base, matchId: m.id });
+    if (await askConfirm(live ? `Cancel ${no(m)} and send it back to the queue?` : `Undo the result of ${no(m)}? The score is cleared too.`, { ok: live ? 'Cancel match' : 'Undo result', danger: true })) act({ type: 'match.undo', base: cmds.base, matchId: m.id, ...(m.status === 'done' ? { from: 'done' as const, ...(m.winner ? { winner: m.winner } : {}) } : m.status === 'live' ? { from: 'live' as const } : {}) });
   };
   const walkoverTo = async (winner: string, absent: string, left = false) => {
     const q = left ? `${names[absent]} checked in but isn’t here to play? ${names[winner]} wins by walkover.` : `${names[absent]} didn’t come? ${names[winner]} wins by walkover — ${names[absent]} stays “not checked in”.`;

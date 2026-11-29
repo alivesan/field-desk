@@ -111,7 +111,7 @@ export function tournamentCommand(store: Store, cmd: Command, ctx: CommandContex
       next = finish(day, cmd, ctx);
       break;
     case 'match.undo':
-      next = undo(day, cmd.matchId);
+      next = undo(day, cmd);
       break;
     case 'players.onspot':
       next = onSpot(day, cmd, ctx);
@@ -689,6 +689,7 @@ function finish(day: MatchDay, cmd: Extract<Command, { type: 'match.finish' }>, 
   const m = find(day, cmd.matchId);
   const L = label(day, m);
   if (m.status === 'done') throw conflict(`${L} already has a result${m.winner ? ` — ${who(day, m.winner)} won` : ''}. Undo it first to correct it.`);
+  if (cmd.from && m.status !== cmd.from) throw movedOn(day, m);
   if (!m.a || !m.b) throw conflict(`${L} is still waiting on an earlier result.`);
   if (cmd.winner !== m.a && cmd.winner !== m.b) throw conflict(`${who(day, cmd.winner)} isn’t playing in ${L} (${pairing(day, m)}).`);
   const score = typeof cmd.score === 'string' ? cmd.score.trim() : '';
@@ -706,11 +707,19 @@ function finish(day: MatchDay, cmd: Extract<Command, { type: 'match.finish' }>, 
 
 /* ---------- match.undo ---------- */
 
-function undo(day: MatchDay, matchId: string): MatchDay {
-  const m = find(day, matchId);
+/** The match isn't in the state the device saw when the admin tapped (another device got there first): refuse, never override. */
+function movedOn(day: MatchDay, m: Match) {
+  const now = m.status === 'live' ? `it’s being played on station ${m.station}` : m.status === 'done' ? `it already has a result${m.winner ? ` — ${who(day, m.winner)} won` : ''}` : 'it’s back in the queue';
+  return conflict(`${label(day, m)} changed on another device — ${now}. Nothing was changed; check it and try again.`);
+}
+
+function undo(day: MatchDay, cmd: Extract<Command, { type: 'match.undo' }>): MatchDay {
+  const m = find(day, cmd.matchId);
   const L = label(day, m);
   if (m.bye) throw conflict(`${L} is a bye — there's nothing to undo.`);
   if (m.status === 'pending') throw conflict(`${L} has no result to undo — it may already have been undone on another device.`);
+  // A cancel tapped on a live match must not erase the result someone recorded since; an undo must not erase a corrected result.
+  if (cmd.from && (m.status !== cmd.from || (cmd.from === 'done' && cmd.winner && m.winner !== cmd.winner))) throw movedOn(day, m);
   if (m.status === 'done') {
     const n = nextOf(m, day.matches);
     if (n && n.status !== 'pending') throw conflict(`${label(day, n)} (${pairing(day, n)}) has already ${n.status === 'live' ? 'started' : 'been played'} — undo that first.`);

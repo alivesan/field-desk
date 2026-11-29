@@ -118,6 +118,7 @@ export interface ApiOptions {
   maxPhotoBytes?: number;
   /** Photos per store (MAX_PHOTOS_PER_STORE). Default 500. */
   maxPhotosPerStore?: number;
+  maxDocBytes?: number; // tests: a small cap
   loginLimits?: Partial<LimitConfig>;
   /** Player self check-in limits (server/public.ts). */
   publicLimits?: Partial<PublicLimitConfig>;
@@ -158,6 +159,11 @@ const BATCH_ID = /^[\w-]{6,60}$/;
 const COMMAND_ID = /^[\w-]{6,48}$/;
 const PHOTO_ID = /^[a-z0-9]{6,40}$/;
 const MAX_JSON = 4 * 1024 * 1024;
+/**
+ * Largest a saved document may grow to. A real store is a few tens of KB; without a cap one batch of path writes
+ * (an index like 10000 makes a 10,001-slot array) could grow a store to hundreds of MB and take the server down.
+ */
+const MAX_DOC_BYTES = 2 * 1024 * 1024;
 const STEAM_BODY_MAX = 16 * 1024;
 const IDEMPOTENCY_KEY = /^[\x21-\x7e]{1,128}$/;
 const OTP_CODE = /^[A-Z0-9]{5}$/;
@@ -221,6 +227,7 @@ export function createApi(opts: ApiOptions) {
   };
   const maxPhoto = opts.maxPhotoBytes ?? (envNum('MAX_PHOTO_MB') ?? 15) * 1024 * 1024;
   const maxPhotosPerStore = opts.maxPhotosPerStore ?? envNum('MAX_PHOTOS_PER_STORE') ?? 500;
+  const maxDoc = opts.maxDocBytes ?? MAX_DOC_BYTES;
 
   fs.mkdirSync(dataDir, { recursive: true });
   const releaseLock = acquireLock(dataDir, (msg) => log('warn', 'stale-lock', { message: msg }));
@@ -490,6 +497,11 @@ export function createApi(opts: ApiOptions) {
         if (changed.length) {
           throw new HttpError(403, 'protected', `${changed.join(', ')} change only through commands (POST /api/command).`, { paths: changed.map((p) => `stores/${id}.${p}`) });
         }
+      }
+      const size = JSON.stringify(doc).length;
+      // Only growth past the cap is refused, so a document already over it (none should be) can still be edited down.
+      if (size > maxDoc && size > (prev ? JSON.stringify(prev).length : 0)) {
+        throw new HttpError(413, 'too-large', `${k}/${id} would be ${Math.round(size / 1024)} KB — the most a document may hold is ${Math.round(maxDoc / 1024)} KB.`);
       }
       if (doc.id !== id) problems.push(`${k}/${id}: id: must match the document id`);
       const before = prev ? new Set(docProblems(k, prev, docs)) : new Set<string>();

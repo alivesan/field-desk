@@ -885,12 +885,25 @@ function QueueView({
     tap();
     return cmds.run({ type: 'match.start', base: cmds.base, matchId: m.id, station });
   };
+  // The Undo on a result toast runs seconds later: it must use the page as it is then, not as it was at the tap.
+  const latest = useRef(cmds);
+  latest.current = cmds;
+  // One tap records a result (no confirm, it's the desk's most frequent action), so a wrong tap gets 8 s to take it back.
+  // `from` = what this device saw: a stale tap from an offline device can't override what another device did meanwhile.
   const win = (m: Match, w: string, opts: { walkover?: boolean; score?: string } = {}) => {
     const score = opts.score?.trim();
     tap();
-    if (cmds.run({ type: 'match.finish', base: cmds.base, matchId: m.id, winner: w, ...(score ? { score } : {}), ...(opts.walkover ? { walkover: true } : {}) })) dropDraft(m);
+    if (!cmds.run({ type: 'match.finish', base: cmds.base, matchId: m.id, winner: w, ...(score ? { score } : {}), ...(opts.walkover ? { walkover: true } : {}), ...(m.status !== 'done' ? { from: m.status } : {}) })) return;
+    dropDraft(m);
+    const title = matchTitle(m, day.matches);
+    toast(`${names[w]} won ${title}${opts.walkover ? ' (walkover)' : ''}`, {
+      action: {
+        label: 'Undo',
+        run: () => latest.current.run({ type: 'match.undo', base: latest.current.base, matchId: m.id, from: 'done', winner: w }) && toast(`${title} result undone`, { tone: 'accent' }),
+      },
+    });
   };
-  const cancel = (m: Match) => cmds.run({ type: 'match.undo', base: cmds.base, matchId: m.id }) && dropDraft(m);
+  const cancel = (m: Match) => cmds.run({ type: 'match.undo', base: cmds.base, matchId: m.id, from: 'live' }) && dropDraft(m);
 
   // Station count: typed values settle for a moment before they're sent, so typing "12" doesn't send "1" first.
   const [stDraft, setStDraft] = useState<number | null>(null);

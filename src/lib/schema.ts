@@ -247,7 +247,8 @@ function validateStore(c: C, s: Rec, ctx: ValidationContext) {
   if (s.steamLogin !== undefined) c.bad('steamLogin', 'is worked out by the server for the store’s team — it can’t be saved');
   c.optTime(s.finishedAt, 'finishedAt');
   c.optStr(s.finishedBy, 'finishedBy', 200);
-  c.optStr(s.mapsUrl, 'mapsUrl', 2000);
+  // Shown to field admins as a link: only a web address, never javascript: or similar.
+  if (c.optStr(s.mapsUrl, 'mapsUrl', 2000) && typeof s.mapsUrl === 'string' && s.mapsUrl && !/^https?:\/\//i.test(s.mapsUrl)) c.bad('mapsUrl', 'must be a web link starting with https://');
   c.optStr(s.venue, 'venue', 500);
   if (s.geo !== undefined) c.geoOrNull(s.geo, 'geo');
   if (s.adminId !== undefined && s.adminId !== null && c.id(s.adminId, 'adminId') && ctx.admins && !ctx.admins[s.adminId as string]) {

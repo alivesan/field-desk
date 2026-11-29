@@ -113,6 +113,26 @@
   cursor: pointer;
   animation: toast-in var(--dur-3, 320ms) var(--ease-out, ease-out) both;
 }
+.toast.has-action {
+  cursor: default;
+  padding-right: 6px;
+}
+.toast-action {
+  flex: none;
+  min-height: 40px;
+  margin-left: 4px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  background: transparent;
+  color: inherit;
+  font: 600 13px/1 var(--sans);
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.toast-action:hover,
+.toast-action:focus-visible {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
 .toast.ok {
   border-left-color: var(--ok);
 }
