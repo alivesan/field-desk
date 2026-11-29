@@ -370,9 +370,13 @@ function stepText(p: PathStep): string {
 
 function MeCard({ me, state, path, matches, total, onPick, onForget }: { me: PublicMe; state: MyState; path: PathStep[]; matches: PublicMatch[]; total: number; onPick: (round: number) => void; onForget: () => void }) {
   const rn = (r: number) => playerRoundName(r, total, matches);
+  // The opponent, or the match that decides them: "the winner of M21 (Audit Player 2 vs Audit Player 18, on now)".
   const vs = (name: string | null, m: PublicMatch) => {
     if (name) return name;
-    return `the winner of ${m.round === 0 ? 'another match' : 'an earlier match'}`;
+    const f = path.find((p) => p.match.id === m.id)?.feeder;
+    if (!f) return 'to be decided';
+    const pair = f.a && f.b ? ` (${f.a} vs ${f.b}${f.status === 'live' ? ', on now' : ''})` : '';
+    return `the winner of ${matchLabel(f)}${pair}`;
   };
   return (
     <section className={cx('pb-me', state.kind === 'live' && 'on', state.kind === 'champion' && 'champ', state.kind === 'out' && 'out')} aria-label="Your card">
