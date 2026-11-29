@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Confetti } from '../components/Confetti.tsx';
-import { roundName } from '../lib/bracket.ts';
 import { reducedMotion } from '../lib/day-fx.ts';
-import { roundInPlay, roundShort, wireTone, type WireTone } from '../lib/day-ui.ts';
-import { agoText, feederMatch, followPath, matchLabel, ME_KEY, myState, readPublicBracket, upNextIds, type MyState, type PublicBracketView, type PublicInfo, type PublicMatch, type PublicMe } from '../lib/publicBracket.ts';
+import { roundInPlay, wireTone, type WireTone } from '../lib/day-ui.ts';
+import { agoText, feederMatch, followPath, matchLabel, ME_KEY, myPath, myState, openingNote, playerRoundName, playerRoundShort, readPublicBracket, upNextIds, type MyState, type PathStep, type PublicBracketView, type PublicInfo, type PublicMatch, type PublicMe } from '../lib/publicBracket.ts';
 import { cx, fmtDate } from '../lib/util.ts';
 import '../styles/day.css';
 import '../styles/public-bracket.css';
@@ -235,6 +234,14 @@ function PlayerPage({ view, fetchedAt, stale, onMe }: { view: PublicBracketView;
   // Following someone else wins; otherwise the player's own path stays lit.
   const followed = follow !== null && matches.some((m) => m.aSeed === follow || m.bSeed === follow) ? follow : me && matches.some((m) => m.aSeed === me.seed || m.bSeed === me.seed) ? me.seed : null;
   const state = me ? myState(matches, me.seed, total) : null;
+  const path = me ? myPath(matches, me.seed, total) : [];
+  // The round on screen in Rounds: the player's own match's round, else the one being played.
+  const [round, setRound] = useState(() => Math.min(Math.max(0, state?.kind === 'live' || state?.kind === 'next' ? state.match.round : roundInPlay(matches)), Math.max(0, total - 1)));
+  const toRound = (r: number) => {
+    setMode('rounds');
+    setRound(r);
+    requestAnimationFrame(() => document.querySelector('.pb-rounds')?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }));
+  };
 
   // Called to a station: buzz once per match, and say so in the tab title.
   const buzzed = useRef<string | null>(null);
@@ -273,7 +280,7 @@ function PlayerPage({ view, fetchedAt, stale, onMe }: { view: PublicBracketView;
     <div className={cx('pb', tree ? 'pb-treemode' : 'pb-flow')}>
       <Head view={view} fetchedAt={fetchedAt} stale={stale} />
 
-      {me && state && <MeCard me={me} state={state} total={total} onForget={() => onMe(null)} />}
+      {me && state && <MeCard me={me} state={state} path={path} matches={matches} total={total} onPick={toRound} onForget={() => onMe(null)} />}
 
       {view.champion && (
         <section className="pb-champ" aria-label="Champion">
@@ -328,7 +335,7 @@ function PlayerPage({ view, fetchedAt, stale, onMe }: { view: PublicBracketView;
           {tree ? (
             <TreeView view={view} wide={wide} followed={followed} dimOthers={follow !== null} onFollow={setFollow} />
           ) : (
-            <RoundsView view={view} followed={followed} dimOthers={follow !== null} mySeed={me?.seed ?? null} startRound={state?.kind === 'live' || state?.kind === 'next' ? state.match.round : roundInPlay(matches)} onFollow={setFollow} />
+            <RoundsView view={view} followed={followed} dimOthers={follow !== null} mySeed={me?.seed ?? null} path={path} round={round} setRound={setRound} onFollow={setFollow} />
           )}
 
           {!tree && <Info info={view.info} />}
@@ -342,7 +349,27 @@ function PlayerPage({ view, fetchedAt, stale, onMe }: { view: PublicBracketView;
 
 /* ---------- me ---------- */
 
-function MeCard({ me, state, total, onForget }: { me: PublicMe; state: MyState; total: number; onForget: () => void }) {
+/** One step of the player's road: "Beat Asha Rao 2-1", "Next vs Kabir Singh", "vs winner of M24". */
+function stepText(p: PathStep): string {
+  const who = p.opponent ?? (p.feeder ? `winner of ${matchLabel(p.feeder)}` : 'to be decided');
+  switch (p.state) {
+    case 'won':
+      return p.opponent ? `Beat ${p.opponent}${p.match.score ? ` ${p.match.score}` : ''}${p.match.walkover ? ' (walkover)' : ''}` : 'Went through';
+    case 'lost':
+      return p.opponent ? `Lost to ${p.opponent}${p.match.score ? ` ${p.match.score}` : ''}` : 'Out — marked not here';
+    case 'live':
+      return `On now vs ${who}${p.match.station ? ` · Station ${p.match.station}` : ''}`;
+    case 'next':
+      return `Next vs ${who}`;
+    case 'bye':
+      return 'Bye — straight through';
+    default:
+      return `vs ${who}`;
+  }
+}
+
+function MeCard({ me, state, path, matches, total, onPick, onForget }: { me: PublicMe; state: MyState; path: PathStep[]; matches: PublicMatch[]; total: number; onPick: (round: number) => void; onForget: () => void }) {
+  const rn = (r: number) => playerRoundName(r, total, matches);
   const vs = (name: string | null, m: PublicMatch) => {
     if (name) return name;
     return `the winner of ${m.round === 0 ? 'another match' : 'an earlier match'}`;
@@ -371,19 +398,19 @@ function MeCard({ me, state, total, onForget }: { me: PublicMe; state: MyState; 
               <i className="pb-dot fd-pulse" aria-hidden /> You’re on{state.station ? ` — Station ${state.station}` : ''}
             </strong>
             <span>
-              {matchLabel(state.match)} · {roundName(state.match.round, total)} vs <b>{vs(state.opponent, state.match)}</b>. Go to the station now.
+              {matchLabel(state.match)} · {rn(state.match.round)} vs <b>{vs(state.opponent, state.match)}</b>. Go to the station now.
             </span>
           </>
         ) : state.kind === 'next' ? (
           <>
             <strong className="pb-me-big">{state.soon && state.opponent ? 'Up next — stay close' : 'Your next match'}</strong>
             <span>
-              {matchLabel(state.match)} · {roundName(state.match.round, total)} vs <b>{vs(state.opponent, state.match)}</b>.{state.soon && state.opponent ? ' Your name will be called with a station.' : ''}
+              {matchLabel(state.match)} · {rn(state.match.round)} vs <b>{vs(state.opponent, state.match)}</b>.{state.soon && state.opponent ? ' Your name will be called with a station.' : ''}
             </span>
           </>
         ) : state.kind === 'out' ? (
           <>
-            <strong className="pb-me-big">Out in the {roundName(state.match.round, total).toLowerCase()}</strong>
+            <strong className="pb-me-big">Out in the {rn(state.match.round).toLowerCase()}</strong>
             <span>{state.by ? `Lost to ${state.by} in ${matchLabel(state.match)}.` : 'Marked as not here for that match.'} Thanks for playing!</span>
           </>
         ) : state.kind === 'champion' ? (
@@ -403,6 +430,22 @@ function MeCard({ me, state, total, onForget }: { me: PublicMe; state: MyState; 
           </>
         )}
       </div>
+
+      {path.length > 0 && (
+        <ol className="pb-path" aria-label="Your road to the final">
+          {path.map((p) => (
+            <li key={p.match.id}>
+              <button type="button" className={cx('pb-step', p.state)} onClick={() => onPick(p.round)} title={`See the ${rn(p.round).toLowerCase()}`}>
+                <span className="pb-step-mark" aria-hidden>
+                  {p.state === 'won' ? '✓' : p.state === 'lost' ? '✕' : p.state === 'bye' ? '↷' : ''}
+                </span>
+                <span className="pb-step-round">{playerRoundShort(p.round, total, matches)}</span>
+                <span className="pb-step-text">{stepText(p)}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }
@@ -432,16 +475,22 @@ function LiveNow({ live, mySeed }: { live: PublicMatch[]; mySeed: number | null 
 
 /* ---------- rounds: one round at a time, compact cards ---------- */
 
-function RoundsView({ view, followed, dimOthers, mySeed, startRound, onFollow }: { view: PublicBracketView; followed: number | null; dimOthers: boolean; mySeed: number | null; startRound: number; onFollow: (seed: number | null) => void }) {
+function RoundsView({ view, followed, dimOthers, mySeed, path, round, setRound, onFollow }: { view: PublicBracketView; followed: number | null; dimOthers: boolean; mySeed: number | null; path: PathStep[]; round: number; setRound: (r: number) => void; onFollow: (seed: number | null) => void }) {
   const { matches, rounds: total } = view;
   const columns = Array.from({ length: total }, (_, r) => matches.filter((m) => m.round === r).sort((a, b) => a.index - b.index));
-  const [round, setRound] = useState(() => Math.min(Math.max(0, startRound), Math.max(0, total - 1)));
   const upNext = upNextIds(matches);
   const onPath = followed !== null ? followPath(matches, followed) : new Set<string>();
-  // Byes in round 1 are noise on a phone: fold them into one line.
+  // Byes in the opening round are noise on a phone: fold them into one line.
   const list = columns[round] ?? [];
   const shown = list.filter((m) => !(m.bye && m.round === 0));
   const byes = list.length - shown.length;
+  // The player's own match in this round (played, on, next, or the one they'd reach) goes first.
+  const myStep = path.find((p) => p.round === round && p.state !== 'bye');
+  const others = myStep ? shown.filter((m) => m.id !== myStep.match.id) : shown;
+  const nowRound = path.find((p) => p.state === 'live' || p.state === 'next')?.round ?? null;
+  const pathRounds = new Set(path.filter((p) => p.state !== 'bye').map((p) => p.round));
+  const note = round === 0 ? openingNote(matches, total) : '';
+  const card = (m: PublicMatch) => <MatchCard m={m} all={matches} next={upNext.has(m.id)} lit={onPath.has(m.id)} dim={dimOthers && !onPath.has(m.id)} followed={followed} mySeed={mySeed} onFollow={onFollow} />;
 
   return (
     <section className="pb-rounds">
@@ -451,31 +500,38 @@ function RoundsView({ view, followed, dimOthers, mySeed, startRound, onFollow }:
           const done = l.every((m) => m.status === 'done');
           const real = l.filter((m) => !m.bye);
           return (
-            <button key={r} type="button" role="tab" aria-selected={round === r} className={cx('pb-tab', round === r && 'on', isLive && 'live', done && 'done')} onClick={() => setRound(r)}>
-              <span className="pb-tab-name">{roundShort(r, total)}</span>
+            <button key={r} type="button" role="tab" aria-selected={round === r} className={cx('pb-tab', round === r && 'on', isLive && 'live', done && 'done', pathRounds.has(r) && 'path', nowRound === r && 'you')} onClick={() => setRound(r)}>
+              {nowRound === r && <span className="pb-tab-you" aria-label="your match is here" />}
+              <span className="pb-tab-name">{playerRoundShort(r, total, matches)}</span>
               <span className="pb-tab-count">{isLive ? <i className="pb-dot fd-pulse" aria-hidden /> : null}{done ? '✓' : `${real.filter((m) => m.status === 'done').length}/${real.length}`}</span>
             </button>
           );
         })}
       </div>
-      <h2 className="pb-round-title">{roundName(round, total)}</h2>
+      <h2 className="pb-round-title">{playerRoundName(round, total, matches)}</h2>
+      {note && <p className="pb-round-note">{note}</p>}
+      {myStep && (
+        <div className="pb-mine">
+          <h3 className="label">Your match</h3>
+          {card(myStep.match)}
+        </div>
+      )}
+      {myStep && others.length > 0 && <h3 className="label pb-others">Other matches</h3>}
       <ol className="pb-cards">
-        {shown.map((m) => (
-          <li key={m.id}>
-            <MatchCard m={m} all={matches} next={upNext.has(m.id)} lit={onPath.has(m.id)} dim={dimOthers && !onPath.has(m.id)} followed={followed} mySeed={mySeed} onFollow={onFollow} />
-          </li>
+        {others.map((m) => (
+          <li key={m.id}>{card(m)}</li>
         ))}
       </ol>
       {byes > 0 && <p className="pb-byes label">{byes === 1 ? '1 player goes straight through (bye)' : `${byes} players go straight through (byes)`}</p>}
       <div className="pb-round-nav">
         {round > 0 && (
           <button type="button" className="btn ghost" onClick={() => setRound(round - 1)}>
-            ← {roundShort(round - 1, total)}
+            ← {playerRoundShort(round - 1, total, matches)}
           </button>
         )}
         {round < total - 1 && (
           <button type="button" className="btn ghost" onClick={() => setRound(round + 1)}>
-            {roundShort(round + 1, total)} →
+            {playerRoundShort(round + 1, total, matches)} →
           </button>
         )}
       </div>
@@ -517,7 +573,7 @@ function MatchCard({ m, all, next, lit, dim, followed, mySeed, onFollow }: { m: 
     );
   };
   return (
-    <article className={cx('pb-mc', m.status, m.bye && 'bye', next && 'next', lit && 'lit', dim && 'dim')}>
+    <article className={cx('pb-mc', m.status, m.bye && 'bye', next && 'next', lit && 'lit', dim && 'dim', mySeed !== null && (m.aSeed === mySeed || m.bSeed === mySeed) && 'mine')}>
       <header className="pb-mc-top">
         <span className="pb-no">{matchLabel(m)}</span>
         {m.score && <span className="pb-score">{m.score}</span>}
@@ -714,10 +770,10 @@ function TreeView({ view, wide, followed, dimOthers, onFollow }: { view: PublicB
               const live = list.some((m) => m.status === 'live');
               const done = list.every((m) => m.status === 'done');
               return (
-                <button key={r} type="button" className={cx('pb-chip', active === r && 'on', live && 'live', done && 'done')} aria-current={active === r ? 'true' : undefined} title={`Go to ${roundName(r, total)}`} onClick={() => toRound(r)}>
+                <button key={r} type="button" className={cx('pb-chip', active === r && 'on', live && 'live', done && 'done')} aria-current={active === r ? 'true' : undefined} title={`Go to ${playerRoundName(r, total, matches)}`} onClick={() => toRound(r)}>
                   {live && <i className="pb-dot fd-pulse" aria-hidden />}
                   {done && <span aria-hidden>✓</span>}
-                  {roundShort(r, total)}
+                  {playerRoundShort(r, total, matches)}
                 </button>
               );
             })}
@@ -739,7 +795,7 @@ function TreeView({ view, wide, followed, dimOthers, onFollow }: { view: PublicB
             {columns.map((list, r) => (
               <div key={r} className="pb-round">
                 <div className="pb-round-head">
-                  <span className="label">{roundName(r, total)}</span>
+                  <span className="label">{playerRoundName(r, total, matches)}</span>
                   <span className="label">{list.every((m) => m.status === 'done') ? 'all done' : `${list.filter((m) => m.status === 'done').length}/${list.length} done`}</span>
                 </div>
                 <div className="pb-round-list">

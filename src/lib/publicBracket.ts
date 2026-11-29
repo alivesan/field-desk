@@ -13,7 +13,7 @@
  * before the bracket is out. There is no lookup by phone here: nobody away from the venue can test who registered.
  */
 import type { Store, TournamentEvent } from './types.ts';
-import { matchNo, roundCount } from './bracket.ts';
+import { matchNo, roundCount, roundName } from './bracket.ts';
 import { newCheckInToken } from './checkin.ts';
 import { campaignStoreNames, storeShortName } from './names.ts';
 import { storeDate } from './recce.ts';
@@ -183,6 +183,70 @@ export function myState(matches: PublicMatch[], seed: number, total: number): My
   const pending = mine.find((m) => m.status === 'pending');
   if (pending) return { kind: 'next', match: pending, opponent: other(pending), soon: upNextIds(matches).has(pending.id) };
   return { kind: 'waiting' };
+}
+
+/* ---------- round names and a player's path, for players ---------- */
+
+/** An opening round that is mostly byes (20 players in a 32 bracket) isn't a "Round of 32" to a player: it's the opening round. */
+const hasOpening = (matches: PublicMatch[], total: number) => total > 1 && matches.some((m) => m.round === 0 && m.bye);
+
+/** "Opening round", "Round of 16", "Quarterfinals", "Semifinals", "Final". */
+export const playerRoundName = (r: number, total: number, matches: PublicMatch[]) => (r === 0 && hasOpening(matches, total) ? 'Opening round' : roundName(r, total));
+
+/** The tab label: "Opening", "R16", "QF", "SF", "Final". */
+export function playerRoundShort(r: number, total: number, matches: PublicMatch[]): string {
+  if (r === 0 && hasOpening(matches, total)) return 'Opening';
+  const left = total - r;
+  return left === 1 ? 'Final' : left === 2 ? 'SF' : left === 3 ? 'QF' : `R${2 ** left}`;
+}
+
+/** Under the opening round's title: "8 players play for 4 places in the Round of 16 · 12 go straight through." ('' for any other round.) */
+export function openingNote(matches: PublicMatch[], total: number): string {
+  if (!hasOpening(matches, total)) return '';
+  const first = matches.filter((m) => m.round === 0);
+  const playing = first.filter((m) => !m.bye).length;
+  const byes = first.filter((m) => m.bye && (m.a !== null || m.b !== null)).length;
+  return `${playing * 2} players play for ${playing} place${playing === 1 ? '' : 's'} in the ${roundName(1, total)} · ${byes} go${byes === 1 ? 'es' : ''} straight through.`;
+}
+
+export interface PathStep {
+  round: number;
+  match: PublicMatch;
+  /** won / lost: played; live: on now; next: their next match; later: a round they'd reach by winning; bye: went straight through */
+  state: 'won' | 'lost' | 'live' | 'next' | 'later' | 'bye';
+  opponent: string | null; // null = not decided yet (see feeder) or nobody (a no-show)
+  feeder?: PublicMatch; // the match that decides the opponent, while it isn't decided
+}
+
+/** A player's road through the bracket, by seed: from their first match to the final, stopping where they went out. */
+export function myPath(matches: PublicMatch[], seed: number, total: number): PathStep[] {
+  const first = matches.filter((m) => m.aSeed === seed || m.bSeed === seed).sort((x, y) => x.round - y.round)[0];
+  if (!first) return [];
+  const out: PathStep[] = [];
+  let idx = first.index;
+  let nextSeen = false;
+  for (let r = first.round; r < total; r++) {
+    const m = matches.find((x) => x.round === r && x.index === idx);
+    if (!m) break;
+    const placed = m.aSeed === seed || m.bSeed === seed;
+    // My side: where I sit, or (not placed yet) the side my previous match feeds.
+    const mine: 'a' | 'b' = placed ? (m.aSeed === seed ? 'a' : 'b') : r > first.round && out.length ? (out[out.length - 1].match.index % 2 === 0 ? 'a' : 'b') : 'a';
+    const opponent = mine === 'a' ? m.b : m.a;
+    const feeder = opponent === null ? feederMatch(m, mine === 'a' ? 1 : 0, matches) : undefined;
+    if (placed && m.bye) out.push({ round: r, match: m, state: 'bye', opponent: null });
+    else if (placed && m.status === 'done') {
+      const won = m.winner === mine;
+      out.push({ round: r, match: m, state: won ? 'won' : 'lost', opponent });
+      if (!won) break;
+    } else if (placed && m.status === 'live') out.push({ round: r, match: m, state: 'live', opponent });
+    else if (!nextSeen) {
+      nextSeen = true;
+      out.push({ round: r, match: m, state: placed ? 'next' : 'later', opponent, ...(feeder ? { feeder } : {}) });
+    } else out.push({ round: r, match: m, state: 'later', opponent, ...(feeder ? { feeder } : {}) });
+    if (placed && m.status === 'live') nextSeen = true;
+    idx = Math.floor(idx / 2);
+  }
+  return out;
 }
 
 /* ---------- the link (HQ's edits run inside updateStore) ---------- */

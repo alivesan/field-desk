@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBracket } from '../src/lib/bracket.ts';
-import { agoText, feederMatch, followPath, matchLabel, myState, playerKey, publicBracketUrl, publicBracketView, publicInfo, readPublicBracket, rotatePublicBracket, turnOffPublicBracket, turnOnPublicBracket, upNextIds, UP_NEXT_COUNT } from '../src/lib/publicBracket.ts';
+import { agoText, feederMatch, followPath, matchLabel, myPath, myState, openingNote, playerKey, playerRoundName, playerRoundShort, publicBracketUrl, publicBracketView, publicInfo, readPublicBracket, rotatePublicBracket, turnOffPublicBracket, turnOnPublicBracket, upNextIds, UP_NEXT_COUNT } from '../src/lib/publicBracket.ts';
 import { validateDocument } from '../src/lib/schema.ts';
 import { fixtureEvent, fixtureStore } from './helpers/server.ts';
 import type { Match, Player, Store } from '../src/lib/types.ts';
@@ -241,4 +241,32 @@ test('myState: waiting, next (and whether it is up soon), live with station, out
   assert.equal(myState(crowned, 1, 2).kind, 'champion');
   const lostFinal = myState(crowned, 2, 2);
   assert.deepEqual(lostFinal.kind === 'out' && [lostFinal.by, lostFinal.match.round], ['Asha Rao', 1]);
+});
+
+test('round names for players: an opening round full of byes is "Opening", not "Round of 32"; later rounds by players left', () => {
+  const three = players.slice(0, 3);
+  const withBye = publicBracketView(store({ players: three, checkIn: {}, matches: buildBracket(three, null, 'b'), stations: 1, version: 1 }), event, []).matches;
+  assert.deepEqual([playerRoundName(0, 2, withBye), playerRoundShort(0, 2, withBye), playerRoundName(1, 2, withBye)], ['Opening round', 'Opening', 'Final']);
+  assert.equal(openingNote(withBye, 2), '2 players play for 1 place in the Final · 1 goes straight through.');
+  const full = view().matches;
+  assert.deepEqual([playerRoundName(0, 2, full), playerRoundShort(0, 2, full), openingNote(full, 2)], ['Semifinals', 'SF', '']);
+  assert.equal(playerRoundShort(0, 5, full), 'R32');
+  assert.equal(playerRoundShort(1, 5, full), 'R16');
+});
+
+test('myPath: a player’s road — played, next, the rounds they would reach, and where it stops', () => {
+  const m = (over: (x: Match[]) => void = () => {}) => publicBracketView(store(day(over)), event, []).matches;
+  const fresh = myPath(m(), 1, 2);
+  assert.deepEqual(fresh.map((p) => [p.round, p.state, p.opponent]), [[0, 'next', 'Kabir Singh'], [1, 'later', null]]);
+  assert.equal(fresh[1].feeder && matchLabel(fresh[1].feeder), 'M2', 'the final is against the winner of M2');
+  const won = myPath(m((x) => (Object.assign(at(x, 0, 0), { status: 'done', winner: 'hash-a', score: '2-0' }), Object.assign(at(x, 1, 0), { a: 'hash-a' }))), 1, 2);
+  assert.deepEqual(won.map((p) => [p.state, p.opponent]), [['won', 'Kabir Singh'], ['next', null]]);
+  const lost = myPath(m((x) => Object.assign(at(x, 0, 0), { status: 'done', winner: 'hash-d' })), 1, 2);
+  assert.deepEqual(lost.map((p) => p.state), ['lost'], 'stops where they went out');
+  const live = myPath(m((x) => Object.assign(at(x, 0, 0), { status: 'live', station: 3 })), 4, 2);
+  assert.deepEqual(live.map((p) => p.state), ['live', 'later']);
+  assert.deepEqual(myPath(m(), 99, 2), []);
+  const three = players.slice(0, 3);
+  const bye = myPath(publicBracketView(store({ players: three, checkIn: {}, matches: buildBracket(three, null, 'b'), stations: 1, version: 1 }), event, []).matches, 1, 2);
+  assert.deepEqual(bye.map((p) => p.state), ['bye', 'next'], 'a bye, then the final');
 });

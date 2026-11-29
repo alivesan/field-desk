@@ -1120,3 +1120,227 @@
     transition: none;
   }
 }
+
+/* ---------- colour that tells a player where they are (2026-11) ----------
+ * Blue is "you" (your card, your match, your round, your road). Red is live, amber is up next, green is a win.
+ */
+
+.pb {
+  --you: #2456c8;
+  --you-soft: rgba(36, 86, 200, 0.12);
+}
+
+/* your card: a blue edge until it turns red when you're called */
+.pb-me {
+  border-color: var(--you);
+  border-left-color: var(--you);
+}
+.pb-me .pb-me-top .label {
+  color: var(--you);
+}
+
+/* your road to the final */
+.pb-path {
+  display: grid;
+  gap: 4px;
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--rule);
+  list-style: none;
+}
+.pb-me.on .pb-path {
+  border-top-color: color-mix(in srgb, var(--paper) 35%, transparent);
+}
+.pb-step {
+  appearance: none;
+  display: grid;
+  grid-template-columns: 24px 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 8px 4px 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: 400 14.5px/1.3 var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+.pb-step:hover {
+  background: var(--paper-2);
+}
+.pb-step:focus-visible {
+  outline: 2px solid var(--you);
+  outline-offset: 1px;
+}
+.pb-step-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--rule);
+  border-radius: 50%;
+  font: 600 12px/1 var(--mono);
+}
+.pb-step-round {
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pb-step.won .pb-step-mark {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--paper);
+}
+.pb-step.lost .pb-step-mark {
+  border-color: var(--muted);
+  background: var(--muted);
+  color: var(--paper);
+}
+.pb-step.lost .pb-step-text {
+  color: var(--muted);
+}
+.pb-step.bye .pb-step-mark {
+  border-style: dashed;
+  color: var(--muted);
+}
+.pb-step.next,
+.pb-step.live {
+  background: var(--you-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+.pb-step.next .pb-step-mark,
+.pb-step.live .pb-step-mark {
+  border-color: var(--you);
+  background: var(--you);
+  box-shadow: 0 0 0 3px var(--you-soft);
+}
+.pb-step.next .pb-step-round,
+.pb-step.live .pb-step-round {
+  color: var(--you);
+}
+.pb-step.later {
+  color: var(--muted);
+}
+.pb-step.later .pb-step-mark {
+  border-style: dotted;
+}
+/* on the red "you're on" card */
+.pb-me.on .pb-step,
+.pb-me.on .pb-step-round,
+.pb-me.on .pb-step.later {
+  color: var(--paper);
+}
+.pb-me.on .pb-step:hover {
+  background: color-mix(in srgb, var(--paper) 12%, transparent);
+}
+.pb-me.on .pb-step.live {
+  background: color-mix(in srgb, var(--paper) 18%, transparent);
+}
+.pb-me.on .pb-step-mark {
+  border-color: color-mix(in srgb, var(--paper) 60%, transparent);
+}
+.pb-me.on .pb-step.live .pb-step-mark {
+  border-color: var(--paper);
+  background: var(--paper);
+  box-shadow: none;
+}
+
+/* round tabs: a blue dot where your match is, a blue line under every round on your road */
+.pb-tab {
+  position: relative;
+}
+.pb-tab.path::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 3px;
+  height: 2px;
+  background: var(--you);
+  opacity: 0.55;
+}
+.pb-tab.you::after {
+  opacity: 1;
+  height: 3px;
+}
+.pb-tab-you {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--you);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+.pb-tab.on .pb-tab-you {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+/* the round: an explanation for the opening round, your match first */
+.pb-round-note {
+  margin: -4px 0 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.pb-mine {
+  margin-bottom: 16px;
+}
+.pb-mine > .label,
+.pb-others {
+  display: block;
+  margin: 0 0 8px;
+}
+.pb-mine > .label {
+  color: var(--you);
+}
+.pb-mc.mine {
+  border-color: var(--you);
+  border-left: 6px solid var(--you);
+  box-shadow: 0 0 0 1px var(--you);
+}
+.pb-mc.mine.live {
+  border-color: var(--accent);
+  border-left-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.pb-row.me {
+  background: var(--you-soft);
+}
+.pb-you {
+  background: var(--you);
+}
+
+/* status colours */
+.pb-w {
+  background: var(--ok);
+}
+.pb-row.won .pb-seed {
+  background: var(--ok);
+}
+.pb-tag.next {
+  background: var(--warn);
+  color: var(--paper);
+}
+.pb-mc.next {
+  border-left-color: var(--warn);
+}
+.pb-mc.done.mine {
+  background: var(--paper-2);
+}
+.pb-livenow li.mine {
+  color: var(--you);
+}
+.pb-mc.mine.next,
+.pb-mc.mine.pending {
+  border-left-color: var(--you);
+}
+.pb-me.on .pb-me-top .label {
+  color: var(--paper);
+}
