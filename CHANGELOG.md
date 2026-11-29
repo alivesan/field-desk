@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Admin-side audit (recce and match day on a phone).**
+  - **Recce: a section no longer snaps shut when it's finished.** Adding the last photo or finishing the speed test used to fold that section away and jump to the next, so the admin never saw the photo's ⚑ warnings or the measured speed. The section now stays open until the admin taps **Next section** (or another heading).
+  - **My stores: finished events go to the bottom.** A store whose event is finished now sits at the end of the list as a short card ("Event finished — thank you!" and **See the results**), without the Steam login, print files or recce checklist. Stores with work left come first, by date. A store past its date that HQ hasn't reviewed now says "Open because the event date has passed".
+  - **Two players with the same first name:** the Queue's **Check in …** / **No-show: … wins** buttons and the match sheet's **Check in** / **Call** buttons use the full name when both players in the match share a first name (Rahul Sharma vs Rahul Verma), instead of two identical "Rahul" buttons.
+  - **Undo on the "X won" toast puts the match back on its station,** not back in the queue, so a mis-tapped winner is fixed with one tap.
+  - **Bigger tap targets** for "or upload from your GPS camera app", **Next section / Skip for now**, **Laptop 02 →** and the station's **Cancel — send back to queue**.
+  - Wording: during the last matches Up next says "Nothing else to call — every match left is being played" instead of "No match has both players here yet". The winner form tells admins to leave the phone empty to keep the registered number, instead of saying it was filled in.
+
 - **Print in the top bar.** HQ's header has **Print** next to Winners, Steam, Marketing and Team. It opens each campaign's print files (the week's sheet, Refresh, Apply, who has their files, the print desk link), starting on the campaign whose next event day is soonest, with a picker for the others (`#/print/<campaign>`). On a phone the five header links move to their own row under the logo.
 - **Audit fixes (security and match day).**
   - **A late tap from another phone can't wipe a result.** Recording a result, a walkover, **Cancel** and **Undo result** now carry what the phone saw (`match.finish` / `match.undo` gain `from`, and undo also `winner`). If the match changed on another device meanwhile (finished, called, or corrected), the command is refused with “M3 changed on another device — …” instead of erasing or overriding it. Commands from older app versions still work as before.

@@ -21,7 +21,7 @@ import { dayVersion, type Command } from '../lib/commands.ts';
 import { isPhone, MAX_IGN, normalizePhone, publicName } from '../lib/phone.ts';
 import { differentName, onSpotClash, tournamentCommand } from '../lib/tournament.ts';
 import { onSpotByPlayer } from '../lib/onspot.ts';
-import { feederOf, KIND_INFO, KIND_ORDER, lateArrivals, matchState, maskedPhone, neitherCameQuestion, pathOf, phoneTail, roundInPlay, roundShort, slotKind, wireTone, type MatchKind, type SlotKind, type WireTone } from '../lib/day-ui.ts';
+import { buttonName, feederOf, KIND_INFO, KIND_ORDER, lateArrivals, matchState, maskedPhone, neitherCameQuestion, pathOf, phoneTail, roundInPlay, roundShort, slotKind, wireTone, type MatchKind, type SlotKind, type WireTone } from '../lib/day-ui.ts';
 import { reducedMotion, useFreshIds } from '../lib/day-fx.ts';
 import { success, tap } from '../lib/haptics.ts';
 import type { Match, MatchDay, Player, Store, TournamentEvent } from '../lib/types.ts';
@@ -904,10 +904,24 @@ function QueueView({
     toast(`${names[w]} won ${title}${opts.walkover ? ' (walkover)' : ''}`, {
       action: {
         label: 'Undo',
-        run: () => latest.current.run({ type: 'match.undo', base: latest.current.base, matchId: m.id, from: 'done', winner: w }) && toast(`${title} result undone`, { tone: 'accent' }),
+        run: () => {
+          if (!latest.current.run({ type: 'match.undo', base: latest.current.base, matchId: m.id, from: 'done', winner: w })) return;
+          // A mis-tapped winner: the match goes back on the station it was being played on (once the undo shows), not to the queue.
+          if (m.status === 'live' && m.station) setBackOn({ matchId: m.id, station: m.station });
+          toast(`${title} result undone`, { tone: 'accent' });
+        },
       },
     });
   };
+  const [backOn, setBackOn] = useState<{ matchId: string; station: number } | null>(null);
+  useEffect(() => {
+    if (!backOn) return;
+    const m = day.matches.find((x) => x.id === backOn.matchId);
+    if (m?.status === 'done') return; // the undo hasn't shown yet
+    setBackOn(null);
+    const free = !day.matches.some((x) => x.status === 'live' && x.station === backOn.station);
+    if (m?.status === 'pending' && free && backOn.station <= day.stations) cmds.run({ type: 'match.start', base: cmds.base, matchId: m.id, station: backOn.station });
+  }, [backOn, day]);
   const cancel = (m: Match) => cmds.run({ type: 'match.undo', base: cmds.base, matchId: m.id, from: 'live' }) && dropDraft(m);
   const neitherCame = async (m: Match) => {
     if (!(await askConfirm(neitherCameQuestion(m, names), { ok: 'Both out' }))) return;
@@ -980,7 +994,7 @@ function QueueView({
           </button>
         </div>
         <input className="score" maxLength={40} placeholder="Score (optional), e.g. 2–1" value={draft} onChange={(e) => setScores({ ...scores, [draftKey(m)]: e.target.value })} />
-        <button className="link" onClick={() => cancel(m)}>
+        <button className="link st-cancel" onClick={() => cancel(m)}>
           Cancel — send back to queue
         </button>
       </div>
@@ -1069,7 +1083,13 @@ function QueueView({
             ))}
           </ol>
         ) : (
-          <p className="empty">{q.held.length && now ? `Nothing left to call in ${roundLabel(now.round, total)} — ${plural(now.total - now.done, 'match', 'matches')} still to finish.` : 'No match has both players here yet.'}</p>
+          <p className="empty">
+            {q.held.length && now
+              ? `Nothing left to call in ${roundLabel(now.round, total)} — ${plural(now.total - now.done, 'match', 'matches')} still to finish.`
+              : !day.matches.some((x) => x.status === 'pending' && !x.bye)
+                ? 'Nothing else to call — every match left is being played.'
+                : 'No match has both players here yet.'}
+          </p>
         )}
         {q.held.length > 0 && now && (
           <div className="qheld">
@@ -1108,7 +1128,7 @@ function QueueView({
                     {p && <span className="label pending-tag">{pendingLabel(p, cmds.offline)}</span>}
                     {missing.map((pid) => (
                       <button key={pid} className="btn ghost" onClick={() => onCheckIn(pid)}>
-                        Check in {names[pid].split(' ')[0]}
+                        Check in {buttonName(names, pid, m)}
                       </button>
                     ))}
                     {present ? (
@@ -1118,7 +1138,7 @@ function QueueView({
                           (await askConfirm(`${names[missing[0]]} didn’t come? ${names[present]} wins by walkover — ${names[missing[0]]} stays “not checked in”.`, { ok: 'Walkover' })) && win(m, present, { walkover: true })
                         }
                       >
-                        No-show: {names[present].split(' ')[0]} wins
+                        No-show: {buttonName(names, present, m)} wins
                       </button>
                     ) : (
                       // Double no-show: both are out — nobody goes through on paper; whoever they'd meet next gets a bye.
