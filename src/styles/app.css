@@ -67,6 +67,62 @@
 .mast-link:hover {
   color: var(--accent);
 }
+/* HQ's page links (Winners · Steam · Print · Marketing · Team) */
+.mast-nav {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+  flex: none;
+}
+.mast-nav .mast-link {
+  margin-left: 0;
+}
+.mast-nav + .sync,
+.mast-nav + .syncs {
+  margin-left: 0;
+}
+/* On a phone the five links get their own row under the logo (scrolls sideways if it must); sticky bars below follow --mast-h. */
+@media (max-width: 560px) {
+  :root:has(.mast-nav) {
+    --mast-h: 88px;
+  }
+  .mast-inner:has(.mast-nav) {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    height: var(--mast-h);
+    column-gap: 12px;
+    row-gap: 0;
+    padding: 0 12px;
+  }
+  .mast-inner:has(.mast-nav) > .mast-mark,
+  .mast-inner:has(.mast-nav) > .crumbs,
+  .mast-inner:has(.mast-nav) > .syncs,
+  .mast-inner:has(.mast-nav) > .sync {
+    height: 52px;
+    display: flex;
+    align-items: center;
+  }
+  .mast-inner:has(.mast-nav) > .syncs,
+  .mast-inner:has(.mast-nav) > .sync {
+    margin-left: auto;
+  }
+  .mast-nav {
+    order: 3;
+    flex-basis: 100%;
+    height: 36px;
+    margin-left: 0;
+    gap: 20px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .mast-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .mast-nav .mast-link {
+    padding: 6px 0;
+  }
+}
 .mast-link + .sync {
   margin-left: 0;
 }
@@ -578,7 +634,7 @@
 
 .recce-nav {
   position: sticky;
-  top: 52px;
+  top: var(--mast-h, 52px);
   z-index: 10;
   background: var(--paper);
   padding: 12px 0 0;
@@ -837,7 +893,7 @@
   border-bottom: 1px solid var(--ink);
   margin: -8px 0 28px;
   position: sticky;
-  top: 52px;
+  top: var(--mast-h, 52px);
   background: var(--paper);
   z-index: 10;
 }

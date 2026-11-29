@@ -3,6 +3,9 @@
 .mast-link + .mast-link {
   margin-left: 16px;
 }
+.mast-nav .mast-link + .mast-link {
+  margin-left: 0; /* the nav's gap spaces them */
+}
 
 .wn-bar {
   display: flex;

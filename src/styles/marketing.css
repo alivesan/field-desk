@@ -25,6 +25,9 @@
   text-align: left;
   cursor: pointer;
 }
+a.mk-pick {
+  text-decoration: none; /* Print's campaign picker: links, so each campaign has its own address */
+}
 .mk-pick span {
   color: var(--ink-2);
   font-size: 12px;
