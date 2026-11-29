@@ -127,8 +127,10 @@ test('public answers carry no player id, phone or in-game name — the check-in 
     assert.equal(done.status, 200);
     const texts = await Promise.all([info, bracket, done].map((res) => res.text()));
     for (const text of texts) for (const secret of ['hash-a', 'hash-b', '9820011111', '9820022222', 'AshaX', 'phone', 'checkIn"']) assert.ok(!text.includes(secret), `${secret} in ${text}`);
-    // a check-in still answers with the first name + initial only
-    assert.deepEqual(JSON.parse(texts[2]), { ok: true, name: 'Asha R.', already: false });
+    // a check-in still answers with the first name + initial only, plus the player's own card key (a hash, not an id)
+    const { me, ...rest } = JSON.parse(texts[2]);
+    assert.deepEqual(rest, { ok: true, name: 'Asha R.', already: false });
+    assert.match(me, /^[0-9a-f]{12}$/);
     assert.deepEqual(Object.keys(JSON.parse(texts[0])).sort(), ['bracketPath', 'campaign', 'date', 'open', 'store']);
   } finally {
     await t.close();
