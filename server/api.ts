@@ -13,6 +13,7 @@ import { isPrintKind, PRINT_KINDS, printSpecOf, thisWeekKits } from '../src/lib/
 import { campaignStoreNames, storeShortName } from '../src/lib/names.ts';
 import { storeDate } from '../src/lib/recce.ts';
 import { publicBracketOf, turnOnPublicBracket } from '../src/lib/publicBracket.ts';
+import { newPlayerSalt, rekeyPlayers } from './player-ids.ts';
 import { openDatabase, photoIds } from './migrate.ts';
 import { acquireLock } from './lock.ts';
 import { createSessions, hashToken, TOKEN } from './sessions.ts';
@@ -413,7 +414,8 @@ export function createApi(opts: ApiOptions) {
           .map(([id, e]) => {
             // The creatives sheet link and the print desk's token are capabilities too (the desk link is public).
             // The marketing texts (prize pool, promo copy) are HQ's own working notes.
-            const { storeSheet: _hq, printSheet: _sheet, printDesk: _desk, marketing: _promo, ...rest } = e as typeof e & { storeSheet?: unknown; printSheet?: unknown; printDesk?: unknown; marketing?: unknown };
+            // The player-id salt keeps ids from being worked back to phone numbers: never on an admin's phone.
+            const { storeSheet: _hq, printSheet: _sheet, printDesk: _desk, marketing: _promo, playerSalt: _salt, ...rest } = e as typeof e & { storeSheet?: unknown; printSheet?: unknown; printDesk?: unknown; marketing?: unknown };
             return [id, rest as typeof e];
           }),
       ),
@@ -597,6 +599,19 @@ export function createApi(opts: ApiOptions) {
       (day as Record<string, unknown>).checkInSource = {};
       seeded.push({ k: 'stores', id: docId, p: ['day', 'checkInSource'], v: {} });
     }
+    // A campaign's player-id salt is the server's: set once (here, for a new campaign), never changed or removed by a batch.
+    for (const [k, docId] of touched.values()) {
+      if (k !== 'events') continue;
+      const before = docs.events[docId]?.playerSalt;
+      const after = work.events[docId] as TournamentEvent | undefined;
+      if (!after) continue;
+      // Dropped (a whole campaign written back from an older copy) is put back; changed to something else is refused.
+      if (before && after.playerSalt && after.playerSalt !== before) throw new HttpError(403, 'protected', 'A campaign’s player-id salt is set by the server only.', { paths: [`events/${docId}.playerSalt`] });
+      if (!after.playerSalt) {
+        after.playerSalt = before ?? newPlayerSalt();
+        seeded.push({ k: 'events', id: docId, p: ['playerSalt'], v: after.playerSalt });
+      }
+    }
     // A store created by this batch gets its public bracket link (on) in the same commit.
     for (const [k, docId] of touched.values()) {
       const made = k === 'stores' && !docs.stores[docId] ? (work.stores[docId] as Store | undefined) : undefined;
@@ -696,6 +711,34 @@ export function createApi(opts: ApiOptions) {
     ensureBracketLinks();
   } catch (e) {
     log('warn', 'bracket-links-failed', errorFields(e)); // not worth stopping the server: the check-in page tries again
+  }
+
+  /**
+   * Every campaign gets its player-id salt, and players whose ids are still the old unsalted hash of their number get salted
+   * ids (everywhere in their store), in one server commit at start. After that there is nothing left to do: new ids are salted.
+   */
+  function ensurePlayerSalts() {
+    const events = Object.values(docs.events).filter((e) => !e.playerSalt);
+    const saltOf = (eventId: string) => docs.events[eventId]?.playerSalt ?? salts.get(eventId);
+    const salts = new Map(events.map((e) => [e.id, newPlayerSalt()]));
+    const stores = Object.values(docs.stores)
+      .map((s) => ({ s, next: saltOf(s.eventId) ? rekeyPlayers(s, saltOf(s.eventId)!) : null }))
+      .filter((x): x is { s: Store; next: Store } => !!x.next);
+    if (!events.length && !stores.length) return;
+    const { work, touched } = workCopy([...events.map((e): [DocKind, string] => ['events', e.id]), ...stores.map(({ s }): [DocKind, string] => ['stores', s.id])]);
+    const [was, is]: Docs[] = [{ events: {}, stores: {}, admins: {}, accounts: {} }, { events: {}, stores: {}, admins: {}, accounts: {} }];
+    for (const e of events) [was.events[e.id], is.events[e.id]] = [e, (work.events[e.id] = { ...e, playerSalt: salts.get(e.id)! })];
+    for (const { s, next } of stores) [was.stores[s.id], is.stores[s.id]] = [s, (work.stores[s.id] = next)];
+    const ops = diffDocs(was, is);
+    check(work, touched, false);
+    const id = `player-salt-${randomBytes(9).toString('base64url')}`;
+    commit(id, sha256(canonical({ ops })), work, touched, id, ops);
+    log('info', 'player-ids-salted', { campaigns: events.length, stores: stores.length });
+  }
+  try {
+    ensurePlayerSalts();
+  } catch (e) {
+    log('error', 'player-salt-failed', errorFields(e)); // the server still runs; ids stay as they were until the next start
   }
 
   const toornamentAuto = createToornamentAuto(

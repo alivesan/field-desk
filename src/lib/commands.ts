@@ -69,6 +69,9 @@ export function validateCommand(input: unknown): Command {
       if (c.walkover !== undefined && typeof c.walkover !== 'boolean') throw new CommandError('invalid', 'walkover must be true/false');
       if (c.from !== undefined && c.from !== 'pending' && c.from !== 'live') throw new CommandError('invalid', 'from must be "pending" or "live"');
       break;
+    case 'match.noshow':
+      str('matchId');
+      break;
     case 'match.undo':
       str('matchId');
       if (c.from !== undefined && c.from !== 'live' && c.from !== 'done') throw new CommandError('invalid', 'from must be "live" or "done"');

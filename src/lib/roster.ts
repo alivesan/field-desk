@@ -13,7 +13,7 @@
  * that aren't recognised (Email, Discord…) are not read at all — RosterParse.ignored names them.
  */
 import type { MatchDay, Player, Store } from './types.ts';
-import { cleanIgn, isPhone, MAX_IGN, maskPhone, normalizePhone, playerIdFor } from './phone.ts';
+import { cleanIgn, isPhone, MAX_IGN, maskPhone, normalizePhone, playerIdFor, sharedPlayerId } from './phone.ts';
 
 /* ---------- delimited text ---------- */
 
@@ -296,6 +296,7 @@ export interface RosterOptions {
   stores: StoreRef[]; // the campaign's stores
   storeId?: string | null; // a single store: a store column then only filters rows
   answers?: Record<string, RosterAnswer>; // HQ's answers to duplicate questions (RosterQuestion.key)
+  salt?: string; // the campaign's playerSalt: ids made from numbers are salted (see playerIdFor)
 }
 
 export const MAX_PLAYERS = 256;
@@ -411,7 +412,7 @@ export function parseRoster(text: string, opts: RosterOptions): RosterParse {
     if (elsewhere) warnings.push({ line: 0, message: `Skipped ${plural(elsewhere, 'row')} for other stores.` });
   }
 
-  out.stores = scope.map((s) => buildStore(s, byStore.get(s.id)!, cols, out.kind === 'list', !!single || !hasStoreCol, opts.answers ?? {}));
+  out.stores = scope.map((s) => buildStore(s, byStore.get(s.id)!, cols, out.kind === 'list', !!single || !hasStoreCol, opts.answers ?? {}, opts.salt));
   return out;
 }
 
@@ -516,7 +517,7 @@ function resolveDuplicates(store: StoreRef, cands: Candidate[], answers: Record<
   return kept;
 }
 
-function buildStore(store: StoreRef, rows: Row[], cols: Columns, list: boolean, required: boolean, answers: Record<string, RosterAnswer>): StoreRoster {
+function buildStore(store: StoreRef, rows: Row[], cols: Columns, list: boolean, required: boolean, answers: Record<string, RosterAnswer>, salt?: string): StoreRoster {
   const errors: RosterIssue[] = [];
   const warnings: RosterIssue[] = [];
   const questions: RosterQuestion[] = [];
@@ -585,7 +586,7 @@ function buildStore(store: StoreRef, rows: Row[], cols: Columns, list: boolean, 
       continue;
     }
     // Players sharing a number need ids that don't come from that number alone.
-    const id = c.shared ? playerIdFor(undefined, `${c.phone} ${c.name}`) : playerIdFor(c.phone, c.name);
+    const id = c.shared ? sharedPlayerId(c.phone!, c.name, salt) : playerIdFor(c.phone, c.name, salt);
     if (byId.has(id)) {
       err(`${c.name} clashes with row ${byId.get(id)} (rows ${byId.get(id)} and ${c.line}) — change one of the names slightly.`);
       continue;

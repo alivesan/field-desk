@@ -1032,3 +1032,40 @@ test('a late tap from another device never overrides what happened meanwhile (fr
   rejects(() => validateCommand({ type: 'match.undo', base: 0, matchId: m1, from: 'pending' }), 'invalid');
   rejects(() => validateCommand({ type: 'toString', base: 0 }), 'invalid', /unknown command type/);
 });
+
+test('double no-show: both out, nobody goes through on paper; the next opponent gets a bye; undo puts it all back', () => {
+  // 8 players: M1 p1–p8, M2 p4–p5 … Only M1's players and p4 / p5 matter here.
+  let s = loaded(8);
+  const r0 = s.day.matches.filter((x) => x.round === 0).sort((x, y) => x.index - y.index);
+  const [m1, m2] = r0;
+  const absent = (st: Store, ids: (string | null)[]) => ({ ...st, day: { ...st.day, checkIn: Object.fromEntries(Object.entries(st.day.checkIn).filter(([p]) => !ids.includes(p))) } });
+  s = absent(s, [m2.a, m2.b]);
+  // refused while one of them is here — that one wins by walkover instead
+  rejects(() => run(s, { type: 'match.noshow', base: dayVersion(s), matchId: m1.id }, asAdmin()), 'conflict', /checked in/);
+  const ns = run(s, { type: 'match.noshow', base: dayVersion(s), matchId: m2.id }, asAdmin());
+  assert.deepEqual([byId(ns, m2.id).status, byId(ns, m2.id).winner, byId(ns, m2.id).noShow], ['done', null, true]);
+  const semi = nextOf(byId(ns, m1.id), ns.day.matches)!;
+  assert.deepEqual([semi.a, semi.b, semi.status], [null, null, 'pending'], 'waits for M1');
+  // M1 is played → its winner gets the bye through the quarterfinal slot M2 fed
+  let p = run(ns, { type: 'match.start', base: 0, matchId: m1.id, station: 1 });
+  p = run(p, { type: 'match.finish', base: 0, matchId: m1.id, winner: m1.a! });
+  const q = byId(p, semi.id);
+  assert.deepEqual([q.status, q.bye, q.winner], ['done', true, m1.a], 'the opponent goes through on a bye');
+  assert.equal(nextOf(q, p.day.matches)!.a, m1.a, 'and is waiting in the next round');
+  // undo M1's result is still allowed (the bye just follows), and puts the bye back to waiting
+  const u = run(p, { type: 'match.undo', base: 0, matchId: m1.id, from: 'done', winner: m1.a! });
+  assert.deepEqual([byId(u, semi.id).status, byId(u, semi.id).bye, byId(u, semi.id).a], ['pending', undefined, null]);
+  // undo the no-show itself: M2 is a normal waiting match again, and the slot it feeds takes its result
+  const back = run(p, { type: 'match.undo', base: 0, matchId: m2.id, from: 'done' });
+  assert.deepEqual([byId(back, m2.id).status, byId(back, m2.id).noShow, byId(back, semi.id).status, byId(back, semi.id).a], ['pending', undefined, 'pending', m1.a]);
+  // both sides of a later match gone → that match has nobody either, and it passes on
+  const fresh = loaded(8);
+  const [t1, t2] = fresh.day.matches.filter((x) => x.round === 0).sort((x, y) => x.index - y.index);
+  let two = absent(fresh, [t1.a, t1.b, t2.a, t2.b]);
+  two = run(two, { type: 'match.noshow', base: 0, matchId: t1.id });
+  two = run(two, { type: 'match.noshow', base: 0, matchId: t2.id });
+  const empty = nextOf(byId(two, t1.id), two.day.matches)!;
+  assert.deepEqual([empty.status, empty.winner, empty.bye], ['done', null, true]);
+  assert.equal(currentRound(two.day.matches), 0, 'the round continues with the other matches');
+  rejects(() => validateCommand({ type: 'match.noshow', base: 0 }), 'invalid');
+});

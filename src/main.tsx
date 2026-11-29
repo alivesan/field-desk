@@ -54,7 +54,7 @@ if (bracketToken) {
   );
 } else {
   // A field admin's personal link, or a store team's, is https://host/K7Q2 — take the code, then tidy the URL.
-  const code = location.pathname.match(/^\/([A-Za-z0-9]{4})\/?$/)?.[1];
+  const code = location.pathname.match(/^\/([A-Za-z0-9]{6}|[A-Za-z0-9]{4})\/?$/)?.[1]; // 6 characters; links from before are 4
   if (code) history.replaceState(null, '', '/' + location.hash);
 
   loadState(code).then(

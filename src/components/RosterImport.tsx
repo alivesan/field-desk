@@ -99,7 +99,7 @@ export function RosterImport({ event, stores, single, campaign, onLoaded }: { ev
   const among = single && campaign?.some((s) => s.id === stores[0].id) ? campaign : stores;
   const storeKey = among.map((s) => `${s.id}|${s.name}|${s.city}`).join('\n');
   const parse: RosterParse | null = useMemo(
-    () => (text.trim() ? parseRoster(text, { stores: among.map((s) => ({ id: s.id, name: s.name, city: s.city })), storeId: scope === 'all' ? null : scope, answers }) : null),
+    () => (text.trim() ? parseRoster(text, { stores: among.map((s) => ({ id: s.id, name: s.name, city: s.city })), storeId: scope === 'all' ? null : scope, answers, salt: event.playerSalt }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [text, storeKey, scope, answers],
   );

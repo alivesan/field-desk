@@ -44,7 +44,7 @@ export function AccessGate() {
         <div className="mast-mark">Field Desk</div>
         {signedOut && <p className="gate-note">You’re signed out on this device.</p>}
         <h1>{hq ? 'HQ sign-in.' : 'Open your link from HQ.'}</h1>
-        <p className="deck">{hq ? 'For the super admin only.' : 'Open your store’s link, or type its 4-character code.'}</p>
+        <p className="deck">{hq ? 'For the super admin only.' : 'Open your store’s link, or type its code.'}</p>
         <label className="field">
           <span className="label">{hq ? 'HQ code' : 'Your code'}</span>
           {hq ? (
@@ -57,15 +57,15 @@ export function AccessGate() {
               autoCapitalize="characters"
               autoComplete="one-time-code"
               spellCheck={false}
-              maxLength={4}
-              placeholder="····"
+              maxLength={6}
+              placeholder="······"
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
             />
           )}
         </label>
         {error && <p className="hint warn">{error}</p>}
-        <button className="btn accent block" disabled={(hq ? !code.trim() : code.length !== 4) || busy}>
+        <button className="btn accent block" disabled={(hq ? !code.trim() : code.length !== 6 && code.length !== 4) || busy}>
           {busy ? 'Checking…' : 'Continue'}
         </button>
       </form>

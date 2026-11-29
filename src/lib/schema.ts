@@ -38,7 +38,8 @@ export const ID = /^[\w-]{1,64}$/;
 /** Photo ids — also the on-disk file name, so stricter. */
 export const PHOTO_ID = /^[a-z0-9]{6,40}$/;
 /** No 0/O, 1/I/L — codes get read out over the phone. Must match ALPHABET in admins.ts. */
-export const ADMIN_CODE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
+/** 6 characters for every new code (31⁶ ≈ 887 million: not guessable at the sign-in limits); 4-character codes made before still work until HQ makes a new one. */
+export const ADMIN_CODE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}(?:[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{2})?$/;
 export const MAX_STATIONS = 64;
 /** Self check-in token — the only thing in the venue QR (/c/<token>). Must match the client route. */
 export const CHECKIN_TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
@@ -135,6 +136,7 @@ export function validateDocument(kind: DocKind, doc: unknown, ctx: ValidationCon
 function validateEvent(c: C, e: Rec, ctx: ValidationContext) {
   c.id(e.id, 'id');
   c.str(e.name, 'name', 200);
+  if (e.playerSalt !== undefined && (typeof e.playerSalt !== 'string' || !/^[\w-]{16,64}$/.test(e.playerSalt))) c.bad('playerSalt', 'is set by the server');
   c.date(e.date, 'date');
   for (const k of ['games', 'collateral'] as const) if (c.list(e[k], k, 100)) (e[k] as unknown[]).forEach((g, i) => c.str(g, `${k}[${i}]`, 200));
   c.num(e.gameReadyTarget, 'gameReadyTarget', 0, 1000, true);
@@ -179,7 +181,7 @@ function validateAdmin(c: C, a: Rec, ctx: ValidationContext) {
   c.id(a.id, 'id');
   c.str(a.name, 'name', 200);
   c.str(a.phone, 'phone', 100);
-  if (typeof a.code !== 'string' || !ADMIN_CODE.test(a.code)) c.bad('code', 'must be 4 characters: A–Z and 2–9, without 0/O/1/I/L');
+  if (typeof a.code !== 'string' || !ADMIN_CODE.test(a.code)) c.bad('code', 'must be 6 (or an older 4) characters: A–Z and 2–9, without 0/O/1/I/L');
   else if (ctx.admins && Object.values(ctx.admins).some((o) => o && o.id !== a.id && o.code === a.code)) c.bad('code', 'is already used by another admin');
   else if (ctx.stores && Object.values(ctx.stores).some((o) => o?.access?.code === a.code)) c.bad('code', 'is already used by a store team link');
   c.time(a.createdAt, 'createdAt');
@@ -217,7 +219,7 @@ function validateStore(c: C, s: Rec, ctx: ValidationContext) {
   c.optStr(s.phone, 'phone', 100);
   if (s.access !== undefined && c.obj(s.access, 'access')) {
     const a = s.access as Record<string, unknown>;
-    if (typeof a.code !== 'string' || !ADMIN_CODE.test(a.code)) c.bad('access.code', 'must be 4 characters: A–Z and 2–9, without 0/O/1/I/L');
+    if (typeof a.code !== 'string' || !ADMIN_CODE.test(a.code)) c.bad('access.code', 'must be 6 (or an older 4) characters: A–Z and 2–9, without 0/O/1/I/L');
     c.time(a.createdAt, 'access.createdAt');
     if (typeof a.code === 'string' && ctx.admins && Object.values(ctx.admins).some((o) => o?.code === a.code)) c.bad('access.code', 'is already used by an admin');
     else if (typeof a.code === 'string' && ctx.stores && Object.values(ctx.stores).some((o) => o && o.id !== s.id && o.access?.code === a.code)) c.bad('access.code', 'is already used by another store');

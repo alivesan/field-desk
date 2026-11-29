@@ -31,6 +31,7 @@ export interface PublicMatch {
   bye: boolean;
   open?: true; // a first-round slot held for a late arrival
   walkover?: boolean;
+  noShow?: true; // neither player came: both out
   score: string;
   station?: number; // only while it is live
 }
@@ -77,6 +78,7 @@ export function publicBracketView(store: Store, event: TournamentEvent, siblingN
         bye: !!m.bye,
         ...(m.open ? { open: true as const } : {}),
         ...(m.walkover ? { walkover: true } : {}),
+        ...(m.noShow ? { noShow: true as const } : {}),
         score: m.score,
         ...(live && m.station ? { station: m.station } : {}),
       };

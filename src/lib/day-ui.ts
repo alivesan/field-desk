@@ -4,7 +4,7 @@
  * "Call". No browser APIs, explicit .ts imports only, so Node tests can load it.
  */
 import type { Match, MatchDay, Player } from './types.ts';
-import { nextOf } from './bracket.ts';
+import { nextOf, startedAfter } from './bracket.ts';
 import { maskPhone } from './phone.ts';
 
 /** `tel:` link for a stored number, or null when there is nothing dialable. 10-digit Indian mobiles get +91; longer numbers are already international (+); anything else is dialled as stored. */
@@ -115,8 +115,7 @@ export const feederOf = (m: Match, side: 0 | 1, all: Match[]): Match | undefined
 /** Why a result or live match can't be undone: the follow-on match that has already started (or null when it can). */
 export function undoBlockedBy(m: Match, all: Match[]): Match | null {
   if (m.status !== 'done' || m.bye) return null;
-  const n = nextOf(m, all);
-  return n && n.status !== 'pending' ? n : null;
+  return startedAfter(m, all);
 }
 
 /** Whole minutes between start and finish ('' when either is missing). */
@@ -153,3 +152,7 @@ export const pathOf = (matches: Match[], pid: string): Set<string> => new Set(ma
 /** How the line leaving a match toward the next round is drawn: accent while it is being played, ink once decided, faint until then (a bye decides nothing). */
 export type WireTone = 'rule' | 'ink' | 'live';
 export const wireTone = (m: Match): WireTone => (m.bye ? 'rule' : m.status === 'live' ? 'live' : m.status === 'done' ? 'ink' : 'rule');
+
+/** The confirm for a double no-show — the same words in the Queue and on the match sheet. */
+export const neitherCameQuestion = (m: Match, names: Record<string, string>) =>
+  `Neither ${names[m.a!]} nor ${names[m.b!]} came? Both are out — nobody goes through from this match, and whoever they’d have played next gets a bye. Undo takes it back.`;

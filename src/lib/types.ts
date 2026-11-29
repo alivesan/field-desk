@@ -92,6 +92,8 @@ export interface Match {
   status: 'pending' | 'live' | 'done';
   bye?: boolean;
   walkover?: boolean;
+  /** Neither player came (match.noshow): done with no winner — both are out, and whoever they'd have met next goes through on a bye. */
+  noShow?: true;
   /** First round only: the empty side is held for a late arrival — not a bye until it is filled (bracket.place) or closed (bracket.close). */
   open?: true;
   station?: number;
@@ -272,6 +274,8 @@ export interface Store {
 
 export interface TournamentEvent {
   id: string;
+  /** Salts player ids made from phone numbers (phone.ts playerIdFor). Set by the server, never changed, never sent to admins. */
+  playerSalt?: string;
   name: string;
   date: string; // yyyy-mm-dd
   games: string[];
