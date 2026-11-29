@@ -208,3 +208,21 @@ test('bracket: GET only, no session needed, one is ignored, the cross-origin che
     await t.close();
   }
 });
+
+test('me: the QR check-in hands the player their key; with it the bracket adds their card — a wrong key adds nothing', async () => {
+  const { t } = await setup();
+  try {
+    const r = await t.json('/api/public/checkin/tok_S1-checkin-0000001', { method: 'POST', body: { phone: '9820033333' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.match(r.body.me, /^[0-9a-f]{12}$/);
+    const card = (await t.json(`/api/public/bracket/${TOKEN}?me=${r.body.me}`)).body;
+    assert.deepEqual(card.me, { key: r.body.me, name: 'Meera Nair', seed: 3, checkedIn: true });
+    const again = await t.json('/api/public/checkin/tok_S1-checkin-0000001', { method: 'POST', body: { phone: '9820033333' } });
+    assert.deepEqual([again.body.already, again.body.me], [true, r.body.me], 'checking again gives the same key');
+    for (const bad of ['000000000000', 'x', `${r.body.me}&me=1`]) assert.equal('me' in (await t.json(`/api/public/bracket/${TOKEN}?me=${encodeURIComponent(bad)}`)).body, false);
+    const plain = JSON.stringify((await t.json(`/api/public/bracket/${TOKEN}`)).body);
+    assert.ok(!plain.includes(r.body.me) && !plain.includes('"me"'), 'the bracket alone carries no keys');
+  } finally {
+    await t.close();
+  }
+});

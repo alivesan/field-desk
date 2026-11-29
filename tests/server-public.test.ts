@@ -102,14 +102,16 @@ test('public POST: a matching number checks the player in (source self) with a n
     const before = await seqOf(t, hq);
     const r = await checkin(t, TOKEN, { phone: '+91 98200 11111' });
     assert.equal(r.status, 200);
-    assert.deepEqual(r.body, { ok: true, name: 'Asha R.', already: false });
+    const { me, ...rest } = r.body;
+    assert.deepEqual(rest, { ok: true, name: 'Asha R.', already: false });
+    assert.match(me, /^[0-9a-f]{12}$/, 'the player gets their own key for the bracket link');
     assert.equal(await seqOf(t, hq), before + 1);
     const s = (await t.json('/api/state', { cookie: hq })).body.stores.s1;
     assert.ok(Date.parse(s.day.checkIn.p1) > 0);
     assert.equal(s.day.checkInSource.p1, 'self');
 
     const again = await checkin(t, TOKEN, { phone: '09820011111' });
-    assert.deepEqual(again.body, { ok: true, name: 'Asha R.', already: true });
+    assert.deepEqual(again.body, { ok: true, name: 'Asha R.', already: true, me });
     assert.equal(await seqOf(t, hq), before + 1, 'idempotent: no new seq');
     assert.equal((await t.json('/api/state', { cookie: hq })).body.stores.s1.day.checkIn.p1, s.day.checkIn.p1, 'time unchanged');
   } finally {
@@ -123,7 +125,7 @@ test('public POST: someone the desk already checked in → already, source stays
     assert.equal((await batch(t, a1, 'staff-checkin-01', [{ k: 'stores', id: 's1', p: ['day', 'checkIn', 'p2'], v: '2026-10-24T09:30:00.000Z' }])).status, 200);
     const seq = await seqOf(t, hq);
     const r = await checkin(t, TOKEN, { phone: '9820022222' });
-    assert.deepEqual(r.body, { ok: true, name: 'Vikram', already: true });
+    assert.deepEqual({ ...r.body, me: undefined }, { ok: true, name: 'Vikram', already: true, me: undefined });
     assert.equal(await seqOf(t, hq), seq);
     const day = (await t.json('/api/state', { cookie: hq })).body.stores.s1.day;
     assert.equal(day.checkIn.p2, '2026-10-24T09:30:00.000Z');

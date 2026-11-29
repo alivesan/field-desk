@@ -20,7 +20,7 @@ interface Info {
 }
 
 type Load = { kind: 'loading' } | { kind: 'ready'; info: Info } | { kind: 'problem'; problem: CheckInProblem };
-type Done = { name: string; already: boolean; at: string };
+type Done = { name: string; already: boolean; at: string; me: string };
 
 const TIMEOUT_MS = 15000;
 const CLOSED_POLL_MS = 15000;
@@ -42,15 +42,18 @@ const text = (v: unknown) => (typeof v === 'string' ? v : v && typeof v === 'obj
 /** Only our own bracket page is ever linked to: "/b/<token>", nothing else. */
 const bracketPathOf = (v: unknown) => (typeof v === 'string' && /^\/b\/[A-Za-z0-9_-]{16,64}$/.test(v) ? v : '');
 
-/** The way on to the live bracket, under a checked-in player's name. */
-function FollowBracket({ path }: { path: string }) {
+/** The player's own key for the bracket link (see publicBracket.ts): 12 hex characters, nothing else. */
+const meOf = (v: unknown) => (typeof v === 'string' && /^[0-9a-f]{12}$/.test(v) ? v : '');
+
+/** The way on to the live bracket, under a checked-in player's name: with their key it opens on their own card. */
+function FollowBracket({ path, me }: { path: string; me: string }) {
   if (!path) return null; // HQ turned this store's public bracket off
   return (
     <div className="ci-follow">
-      <a className="btn accent block ci-btn" href={path}>
-        Follow the live bracket
+      <a className="btn accent block ci-btn" href={me ? `${path}?me=${me}` : path}>
+        {me ? 'Open my player card' : 'Follow the live bracket'}
       </a>
-      <p className="ci-help">Results and who plays next, live. It goes live here once the bracket is officially out.</p>
+      <p className="ci-help">{me ? 'Your next match, your opponent and your station — and the whole bracket, live. Keep it open: it shows when you’re called.' : 'Results and who plays next, live. It goes live here once the bracket is officially out.'}</p>
     </div>
   );
 }
@@ -115,7 +118,7 @@ export function CheckInPage({ token }: { token: string }) {
     try {
       const r = await call(token, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: normalizePhone(phone) }) });
       if (r.status === 200 && r.body.ok) {
-        setDone({ name: text(r.body.name), already: !!r.body.already, at: new Date().toISOString() });
+        setDone({ name: text(r.body.name), already: !!r.body.already, at: new Date().toISOString(), me: meOf(r.body.me) });
         setPhone('');
       } else {
         const p = problemFor(r.status, text(r.body.code));
@@ -194,7 +197,7 @@ export function CheckInPage({ token }: { token: string }) {
             )}
           </h1>
           <p className="ci-deck">Stay close — your match will be called on the screen{where ? ` at ${where}` : ''}.</p>
-          <FollowBracket path={info!.bracketPath} />
+          <FollowBracket path={info!.bracketPath} me={done.me} />
           <div className="ci-notyou">
             <strong>Not you?</strong> The number may have been mistyped. Tell the staff at the desk so they can fix it, then{' '}
             <button className="link" onClick={again}>

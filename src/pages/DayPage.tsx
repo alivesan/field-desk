@@ -876,6 +876,45 @@ function QueueView({
   // On the station cards only — where players are called — the in-game name goes under the name.
   const ign = (id: string | null) => (id && igns[id] ? <small className="ign">{igns[id]}</small> : null);
   const label = (m: Match) => `${matchTitle(m, day.matches)} · ${roundName(m.round, total)}`;
+  const seedOf = Object.fromEntries(day.players.map((p) => [p.id, p.seed]));
+  const feederOfSide = (m: Match, side: 0 | 1) => day.matches.find((x) => x.round === m.round - 1 && x.index === m.index * 2 + side);
+  /** One match as a box (the same look as the players' page): number and round on top, a row per player, the desk's buttons under it. */
+  const box = (m: Match, o: { no?: string; tag?: React.ReactNode; kind: 'next' | 'waiting' | 'later' | 'held'; missing?: string[]; actions?: React.ReactNode }) => {
+    const row = (id: string | null, side: 0 | 1) => {
+      if (!id) {
+        const f = feederOfSide(m, side);
+        return (
+          <div className="qbox-row tbd">
+            <span className="qbox-seed" aria-hidden />
+            <span className="qbox-name">{f ? `Winner of ${matchTitle(f, day.matches)}` : 'To be decided'}</span>
+          </div>
+        );
+      }
+      const away = o.missing?.includes(id);
+      return (
+        <div className={cx('qbox-row', away && 'away')}>
+          <span className="qbox-seed">{seedOf[id] ?? ''}</span>
+          <span className="qbox-name">
+            {names[id]}
+            {igns[id] && <small>{igns[id]}</small>}
+          </span>
+          {away && <span className="qbox-flag">Not here</span>}
+        </div>
+      );
+    };
+    return (
+      <article className={cx('qbox', o.kind)}>
+        <header className="qbox-top">
+          {o.no && <span className="qbox-no">{o.no}</span>}
+          <span className="qbox-label">{label(m)}</span>
+          {o.tag && <span className="qbox-tag">{o.tag}</span>}
+        </header>
+        {row(m.a, 0)}
+        {row(m.b, 1)}
+        {o.actions && <div className="qbox-actions">{o.actions}</div>}
+      </article>
+    );
+  };
   // Score drafts are per attempt (match + start time), so a cancelled or undone match never
   // brings an old score back when it is played again (audit F16).
   const [scores, setScores] = useState<Record<string, string>>({});
@@ -1061,24 +1100,22 @@ function QueueView({
       <section>
         <h2>Up next</h2>
         {q.ready.length ? (
-          <ol className="qlist">
+          <ol className="qboxes">
             {q.ready.map(({ match: m, since }, i) => (
               <li key={m.id}>
-                <span className="qn">{String(i + 1).padStart(2, '0')}</span>
-                <span className="qmain">
-                  <span className="label">{label(m)}</span>
-                  <span className="qpair">
-                    {n(m.a)} <em>vs</em> {n(m.b)}
-                  </span>
-                </span>
-                <span className="qside">
-                  <span className="label">Both here · {minutesSince(since)} min</span>
-                  {q.freeStations[0] && (
-                    <button className="btn ghost" onClick={() => call(m, q.freeStations[0])}>
-                      Call to {q.freeStations[0]}
+                {box(m, {
+                  kind: 'next',
+                  no: String(i + 1).padStart(2, '0'),
+                  tag: `Both here · ${minutesSince(since)} min`,
+                  actions: q.freeStations[0] ? (
+                    // Only the first is the strong button: the next one to call. The rest stay quiet so a hurried tap lands on the right match.
+                    <button className={cx('btn', i === 0 ? 'accent' : 'ghost')} onClick={() => call(m, q.freeStations[0])}>
+                      Call to station {q.freeStations[0]}
                     </button>
-                  )}
-                </span>
+                  ) : (
+                    <span className="hint">Waiting for a free station</span>
+                  ),
+                })}
               </li>
             ))}
           </ol>
@@ -1096,13 +1133,11 @@ function QueueView({
             <span className="label">
               Waiting for {roundLabel(now.round, total)} to finish · {plural(q.held.length, 'match', 'matches')} ready
             </span>
-            <ul>
+            <ol className="qboxes">
               {q.held.map(({ match: m }) => (
-                <li key={m.id}>
-                  <span className="label">{label(m)}</span> {n(m.a)} <em>vs</em> {n(m.b)}
-                </li>
+                <li key={m.id}>{box(m, { kind: 'held', tag: 'Both here' })}</li>
               ))}
-            </ul>
+            </ol>
             <p className="hint">Rounds go one at a time. To start one of these early anyway, tap it on the Bracket tab.</p>
           </div>
         )}
@@ -1111,21 +1146,18 @@ function QueueView({
       {q.waiting.length > 0 && (
         <section>
           <h2>Waiting on check-in</h2>
-          <ol className="qlist">
+          <ol className="qboxes">
             {q.waiting.map(({ match: m, missing }) => {
               const present = [m.a!, m.b!].find((p) => !missing.includes(p));
               const p = cmds.pendingFor(m.id);
               return (
                 <li key={m.id}>
-                  <span className="qn">—</span>
-                  <span className="qmain">
-                    <span className="label">{label(m)}</span>
-                    <span className="qpair">
-                      <span className={cx(missing.includes(m.a!) && 'absent')}>{n(m.a)}</span> <em>vs</em> <span className={cx(missing.includes(m.b!) && 'absent')}>{n(m.b)}</span>
-                    </span>
-                  </span>
-                  <span className="qside">
-                    {p && <span className="label pending-tag">{pendingLabel(p, cmds.offline)}</span>}
+                  {box(m, {
+                    kind: 'waiting',
+                    missing,
+                    tag: p ? <span className="pending-tag">{pendingLabel(p, cmds.offline)}</span> : missing.length === 2 ? 'Neither here' : '1 not here',
+                    actions: (
+                  <>
                     {missing.map((pid) => (
                       <button key={pid} className="btn ghost" onClick={() => onCheckIn(pid)}>
                         Check in {buttonName(names, pid, m)}
@@ -1146,7 +1178,9 @@ function QueueView({
                         Neither came
                       </button>
                     )}
-                  </span>
+                  </>
+                    ),
+                  })}
                 </li>
               );
             })}
@@ -1157,22 +1191,10 @@ function QueueView({
       {q.upcoming.length > 0 && (
         <section>
           <h2>Later</h2>
-          <ol className="qlist quiet">
-            {q.upcoming.map((m) => {
-              const feeder = (side: 0 | 1) => day.matches.find((x) => x.round === m.round - 1 && x.index === m.index * 2 + side)!;
-              const who = (id: string | null, side: 0 | 1) => (id ? names[id] : `Winner of ${matchTitle(feeder(side), day.matches)}`);
-              return (
-                <li key={m.id}>
-                  <span className="qn">—</span>
-                  <span className="qmain">
-                    <span className="label">{label(m)}</span>
-                    <span className="qpair">
-                      {who(m.a, 0)} <em>vs</em> {who(m.b, 1)}
-                    </span>
-                  </span>
-                </li>
-              );
-            })}
+          <ol className="qboxes">
+            {q.upcoming.map((m) => (
+              <li key={m.id}>{box(m, { kind: 'later' })}</li>
+            ))}
           </ol>
         </section>
       )}

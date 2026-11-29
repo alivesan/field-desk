@@ -72,8 +72,8 @@ export type SelfCheckInResult =
   | { kind: 'bad-phone' }
   | { kind: 'no-match' }
   | { kind: 'ambiguous' }
-  | { kind: 'already'; name: string }
-  | { kind: 'ok'; name: string; next: Store };
+  | { kind: 'already'; name: string; playerId: string }
+  | { kind: 'ok'; name: string; playerId: string; next: Store };
 
 /** Pure: what a self check-in with `phone` does to `store` at server time `at`. Never mutates `store`. */
 export function selfCheckIn(store: Store, phone: unknown, at: string): SelfCheckInResult {
@@ -85,10 +85,10 @@ export function selfCheckIn(store: Store, phone: unknown, at: string): SelfCheck
   if (found.length > 1) return { kind: 'ambiguous' };
   const p = found[0];
   const name = publicName(p.name);
-  if (store.day.checkIn?.[p.id]) return { kind: 'already', name };
+  if (store.day.checkIn?.[p.id]) return { kind: 'already', name, playerId: p.id };
   const next = structuredClone(store);
   next.day.checkIn = { ...next.day.checkIn, [p.id]: at };
   next.day.checkInSource = { ...next.day.checkInSource, [p.id]: 'self' };
   next.updatedAt = at;
-  return { kind: 'ok', name, next };
+  return { kind: 'ok', name, playerId: p.id, next };
 }

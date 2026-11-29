@@ -558,3 +558,789 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ======================================================================
+ * The player page (2026-11): a normal scrolling page on a phone (pb-flow) — the player's card, what's on now,
+ * one round at a time as compact cards, where & when and the rules. The full tree (pb-treemode) keeps the
+ * fixed-height chart above, with Fit.
+ * ====================================================================== */
+
+.pb.pb-flow {
+  height: auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: visible;
+  padding: 0 max(16px, calc((100% - 760px) / 2)) max(24px, env(safe-area-inset-bottom));
+}
+.pb.pb-treemode .pb-bar,
+.pb.pb-treemode .pb-me,
+.pb.pb-treemode .pb-follow {
+  flex: none;
+}
+.pb.pb-treemode .pb-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pb.pb-treemode .pb-pick {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---------- your card ---------- */
+
+.pb-me {
+  margin: 14px 0 0;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--ink);
+  border-left: 6px solid var(--ink);
+  background: var(--paper);
+}
+.pb-me-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.pb-me-top .link {
+  min-height: 36px;
+}
+.pb-me-name {
+  margin-top: 2px;
+  font-size: clamp(28px, 8vw, 40px);
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.pb-me-name small {
+  display: block;
+  margin-top: 6px;
+  font: 500 13px/1.2 var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+}
+.pb-me-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.pb-tagline {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--rule);
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.pb-tagline.ok {
+  border-color: transparent;
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.pb-tagline.warn {
+  border-color: transparent;
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.pb-me-now {
+  display: grid;
+  gap: 4px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.pb-me-now b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.pb-me-big {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 400 24px/1.1 var(--serif);
+  color: var(--ink);
+}
+/* Called: the whole card turns accent, so it reads from across the room. */
+.pb-me.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper);
+}
+.pb-me.on .label,
+.pb-me.on .pb-me-name small,
+.pb-me.on .pb-me-now,
+.pb-me.on .pb-me-now b,
+.pb-me.on .pb-me-big,
+.pb-me.on .link {
+  color: var(--paper);
+}
+.pb-me.on .pb-me-now {
+  border-top-color: color-mix(in srgb, var(--paper) 35%, transparent);
+}
+.pb-me.on .pb-tagline {
+  border-color: color-mix(in srgb, var(--paper) 45%, transparent);
+  background: transparent;
+  color: var(--paper);
+}
+.pb-me.on .pb-dot {
+  background: var(--paper);
+  --pulse: var(--paper);
+}
+.pb-me.on .pb-me-big {
+  font-size: clamp(28px, 8vw, 36px);
+}
+.pb-me.champ {
+  border-color: var(--accent);
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 60%, var(--paper));
+}
+.pb-me.out {
+  border-left-color: var(--muted);
+}
+
+/* ---------- before the bracket ---------- */
+
+.pb-before {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+.pb-out-soon {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 16px;
+  background: var(--paper-2);
+}
+.pb-out-soon .pb-dot {
+  margin-top: 12px;
+}
+.pb-out-soon h2 {
+  font-size: clamp(26px, 7vw, 34px);
+  line-height: 1.05;
+}
+.pb-out-soon p {
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+/* ---------- the bar: counts and the view switch ---------- */
+
+.pb-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 14px;
+}
+.pb-mode {
+  display: inline-flex;
+  border: 1px solid var(--ink);
+}
+.pb-mode button {
+  appearance: none;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.pb-mode button.on {
+  background: var(--ink);
+  color: var(--paper);
+}
+.pb-mode button:focus-visible,
+.pb-tab:focus-visible,
+.pb-row:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.pb-follow .btn.small {
+  min-height: 34px;
+}
+
+/* ---------- playing now ---------- */
+
+.pb-livenow {
+  margin-top: 12px;
+  padding: 10px 12px 4px;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--paper));
+}
+.pb-livenow > .label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+}
+.pb-livenow ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pb-livenow li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-top: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  font-size: 14px;
+}
+.pb-livenow li.mine {
+  font-weight: 600;
+}
+.pb-stn {
+  font: 600 12px/1 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.pb-ln-pair {
+  overflow-wrap: anywhere;
+}
+.pb-ln-pair em {
+  font: italic 400 13px/1 var(--serif);
+  color: var(--muted);
+}
+.pb-ln-no {
+  font: 500 11px/1 var(--mono);
+  color: var(--muted);
+}
+
+/* ---------- rounds ---------- */
+
+.pb-rounds {
+  margin-top: 14px;
+}
+.pb-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  margin: 0 -16px;
+  padding: 8px 16px;
+  overflow-x: auto;
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+  scrollbar-width: none;
+}
+.pb-tabs::-webkit-scrollbar {
+  display: none;
+}
+.pb-tab {
+  appearance: none;
+  flex: 1 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 64px;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  margin-left: -1px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.pb-tab-name {
+  font: 600 13px/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.pb-tab-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 500 10.5px/1 var(--mono);
+  color: var(--muted);
+}
+.pb-tab.done:not(.on) .pb-tab-name {
+  color: var(--muted);
+}
+.pb-tab.live:not(.on) {
+  position: relative;
+  z-index: 1;
+  border-color: var(--accent);
+}
+.pb-tab.on {
+  position: relative;
+  z-index: 2;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.pb-tab.on .pb-tab-count {
+  color: color-mix(in srgb, var(--paper) 70%, transparent);
+}
+.pb-round-title {
+  margin: 16px 0 10px;
+  font-size: 26px;
+  line-height: 1;
+}
+.pb-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A match: number and state on top, the two players under it (seed, name, W). */
+.pb-mc {
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--rule);
+  background: var(--paper);
+  transition: opacity var(--dur-2);
+}
+.pb-mc.live {
+  border-color: var(--accent);
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--paper));
+}
+.pb-mc.next {
+  border-left-color: var(--ink);
+}
+.pb-mc.done {
+  border-left-color: var(--ink-2);
+  background: var(--paper-2);
+}
+.pb-mc.lit {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.pb-mc.dim {
+  opacity: 0.45;
+}
+.pb-mc-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 10px;
+  font: 500 10.5px/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.pb-mc-state {
+  display: inline-flex;
+  margin-left: auto;
+}
+.pb-mc-state .pb-tag {
+  margin-left: 0;
+}
+.pb-tag.done {
+  color: var(--muted);
+}
+.pb-row {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 400 16px/1.2 var(--sans);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pb-row.empty {
+  color: var(--muted);
+  font-size: 14px;
+  font-style: italic;
+  cursor: default;
+}
+.pb-seed {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  background: var(--paper-3);
+  font: 600 11px/1 var(--mono);
+  color: var(--ink-2);
+}
+.pb-row.empty .pb-seed {
+  border: 1px dashed var(--rule);
+  background: transparent;
+}
+.pb-rname {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pb-rname small {
+  display: block;
+  margin-top: 2px;
+  font: 400 12px/1.2 var(--mono);
+  color: var(--muted);
+}
+.pb-you {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 5px;
+  background: var(--accent);
+  color: var(--paper);
+  font: 600 9.5px/1 var(--mono);
+  font-style: normal;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: 2px;
+}
+.pb-w {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 600 12px/1 var(--mono);
+}
+.pb-row.won {
+  font-weight: 600;
+}
+.pb-row.won .pb-seed {
+  background: var(--ink);
+  color: var(--paper);
+}
+.pb-row.lost {
+  color: var(--muted);
+}
+.pb-row.lost .pb-rname {
+  text-decoration: line-through;
+  text-decoration-color: var(--rule);
+}
+.pb-row.me {
+  background: color-mix(in srgb, var(--accent-soft) 70%, transparent);
+}
+.pb-row.lit:not(.me) {
+  background: var(--paper-3);
+}
+.pb-byes {
+  margin: 10px 0 0;
+}
+.pb-round-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+}
+.pb-round-nav .btn:only-child {
+  margin-left: auto;
+}
+
+/* ---------- where & when, rules ---------- */
+
+.pb-info {
+  display: grid;
+  gap: 12px;
+  margin-top: 22px;
+}
+.pb-where {
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+}
+.pb-where h3 {
+  margin: 0 0 8px;
+}
+.pb-where p {
+  margin: 0 0 4px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.pb-where p.pb-report {
+  margin-bottom: 8px;
+  font: 400 22px/1.2 var(--serif);
+}
+.pb-where .btn {
+  margin-top: 8px;
+}
+.pb-rules {
+  border: 1px solid var(--rule);
+}
+.pb-rules > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.pb-rules > summary::-webkit-details-marker {
+  display: none;
+}
+.pb-rules > summary::after {
+  content: '+';
+  margin-left: auto;
+  font: 400 20px/1 var(--mono);
+  color: var(--muted);
+}
+.pb-rules[open] > summary::after {
+  content: '−';
+}
+.pb-rules ol {
+  margin: 0;
+  padding: 4px 16px 14px 36px;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.pb-rules li + li {
+  margin-top: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pb-mc {
+    transition: none;
+  }
+}
+
+/* ---------- colour that tells a player where they are (2026-11) ----------
+ * Indigo is "you" (your card, your match, your round, your road). Red is live, amber is up next, green is a win.
+ */
+
+.pb {
+  --you: #4a4e8c; /* dusty indigo */
+  --you-soft: rgba(74, 78, 140, 0.12);
+}
+
+/* your card: a blue edge until it turns red when you're called */
+.pb-me {
+  border-color: var(--you);
+  border-left-color: var(--you);
+}
+.pb-me .pb-me-top .label {
+  color: var(--you);
+}
+
+/* your road to the final */
+.pb-path {
+  display: grid;
+  gap: 4px;
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--rule);
+  list-style: none;
+}
+.pb-me.on .pb-path {
+  border-top-color: color-mix(in srgb, var(--paper) 35%, transparent);
+}
+.pb-step {
+  appearance: none;
+  display: grid;
+  grid-template-columns: 24px 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 8px 4px 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: 400 14.5px/1.3 var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+.pb-step:hover {
+  background: var(--paper-2);
+}
+.pb-step:focus-visible {
+  outline: 2px solid var(--you);
+  outline-offset: 1px;
+}
+.pb-step-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--rule);
+  border-radius: 50%;
+  font: 600 12px/1 var(--mono);
+}
+.pb-step-round {
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pb-step.won .pb-step-mark {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--paper);
+}
+.pb-step.lost .pb-step-mark {
+  border-color: var(--muted);
+  background: var(--muted);
+  color: var(--paper);
+}
+.pb-step.lost .pb-step-text {
+  color: var(--muted);
+}
+.pb-step.bye .pb-step-mark {
+  border-style: dashed;
+  color: var(--muted);
+}
+.pb-step.next,
+.pb-step.live {
+  background: var(--you-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+.pb-step.next .pb-step-mark,
+.pb-step.live .pb-step-mark {
+  border-color: var(--you);
+  background: var(--you);
+  box-shadow: 0 0 0 3px var(--you-soft);
+}
+.pb-step.next .pb-step-round,
+.pb-step.live .pb-step-round {
+  color: var(--you);
+}
+.pb-step.later {
+  color: var(--muted);
+}
+.pb-step.later .pb-step-mark {
+  border-style: dotted;
+}
+/* on the red "you're on" card */
+.pb-me.on .pb-step,
+.pb-me.on .pb-step-round,
+.pb-me.on .pb-step.later {
+  color: var(--paper);
+}
+.pb-me.on .pb-step:hover {
+  background: color-mix(in srgb, var(--paper) 12%, transparent);
+}
+.pb-me.on .pb-step.live {
+  background: color-mix(in srgb, var(--paper) 18%, transparent);
+}
+.pb-me.on .pb-step-mark {
+  border-color: color-mix(in srgb, var(--paper) 60%, transparent);
+}
+.pb-me.on .pb-step.live .pb-step-mark {
+  border-color: var(--paper);
+  background: var(--paper);
+  box-shadow: none;
+}
+
+/* round tabs: a blue dot where your match is, a blue line under every round on your road */
+.pb-tab {
+  position: relative;
+}
+.pb-tab.path::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 3px;
+  height: 2px;
+  background: var(--you);
+  opacity: 0.55;
+}
+.pb-tab.you::after {
+  opacity: 1;
+  height: 3px;
+}
+.pb-tab-you {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--you);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+.pb-tab.on .pb-tab-you {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+/* the round: an explanation for the opening round, your match first */
+.pb-round-note {
+  margin: -4px 0 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.pb-mine {
+  margin-bottom: 16px;
+}
+.pb-mine > .label,
+.pb-others {
+  display: block;
+  margin: 0 0 8px;
+}
+.pb-mine > .label {
+  color: var(--you);
+}
+.pb-mc.mine {
+  border-color: var(--you);
+  border-left: 6px solid var(--you);
+  box-shadow: 0 0 0 1px var(--you);
+}
+.pb-mc.mine.live {
+  border-color: var(--accent);
+  border-left-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.pb-row.me {
+  background: var(--you-soft);
+}
+.pb-you {
+  background: var(--you);
+}
+
+/* status colours */
+.pb-w {
+  background: var(--ok);
+}
+.pb-row.won .pb-seed {
+  background: var(--ok);
+}
+.pb-tag.next {
+  background: var(--warn);
+  color: var(--paper);
+}
+.pb-mc.next {
+  border-left-color: var(--warn);
+}
+.pb-mc.done.mine {
+  background: var(--paper-2);
+}
+.pb-livenow li.mine {
+  color: var(--you);
+}
+.pb-mc.mine.next,
+.pb-mc.mine.pending {
+  border-left-color: var(--you);
+}
+.pb-me.on .pb-me-top .label {
+  color: var(--paper);
+}

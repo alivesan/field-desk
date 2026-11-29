@@ -2404,3 +2404,136 @@ code {
   gap: 10px;
   margin-top: 8px;
 }
+
+/* ---------- match day Queue: matches as boxes (the same look as the players' page) ----------
+ * Amber edge: up next. Warn: someone isn't here. Dashed: later, still waiting on a result.
+ */
+.qboxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.qheld .qboxes {
+  margin-top: 10px;
+}
+.qbox {
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--rule);
+  background: var(--paper);
+}
+.qbox.next {
+  border-left-color: var(--warn);
+}
+.qbox.waiting {
+  border-left-color: var(--warn);
+  background: color-mix(in srgb, var(--warn-soft) 45%, var(--paper));
+}
+.qbox.later,
+.qbox.held {
+  border-style: dashed;
+  border-left-style: solid;
+  background: transparent;
+}
+.qbox-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 10px;
+  font: 500 10.5px/1.2 var(--mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.qbox-no {
+  flex: none;
+  font: 400 18px/1 var(--serif);
+  letter-spacing: 0;
+  color: var(--accent);
+}
+.qbox-label {
+  min-width: 0;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.qbox-tag {
+  flex: none;
+  margin-left: auto;
+  padding: 3px 6px;
+  color: var(--muted);
+}
+.qbox.next .qbox-tag {
+  background: var(--warn);
+  color: var(--paper);
+}
+.qbox.waiting .qbox-tag {
+  color: var(--warn);
+}
+.qbox-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--rule);
+  font: 400 16px/1.2 var(--sans);
+}
+.qbox-seed {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  background: var(--paper-3);
+  font: 600 11px/1 var(--mono);
+  color: var(--ink-2);
+}
+.qbox-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.qbox-name small {
+  display: block;
+  margin-top: 2px;
+  font: 400 12px/1.2 var(--mono);
+  color: var(--muted);
+}
+.qbox-row.tbd {
+  color: var(--muted);
+  font-size: 14px;
+  font-style: italic;
+}
+.qbox-row.tbd .qbox-seed {
+  border: 1px dashed var(--rule);
+  background: transparent;
+}
+.qbox-row.away .qbox-name {
+  color: var(--muted);
+}
+.qbox-flag {
+  flex: none;
+  padding: 3px 6px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font: 500 10.5px/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.qbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-top: 1px solid var(--rule);
+}
+.qbox-actions .btn {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+.qbox-actions .hint {
+  margin: 0;
+}

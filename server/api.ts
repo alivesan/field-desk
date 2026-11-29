@@ -12,7 +12,7 @@ import { cardOtp, currentSteamStore, liveOtp, LOOKUP_WINDOW_MS, OTP_TTL_MS, stea
 import { isPrintKind, PRINT_KINDS, printSpecOf, thisWeekKits } from '../src/lib/print.ts';
 import { campaignStoreNames, storeShortName } from '../src/lib/names.ts';
 import { storeDate } from '../src/lib/recce.ts';
-import { publicBracketOf, turnOnPublicBracket } from '../src/lib/publicBracket.ts';
+import { playerKey, publicBracketOf, turnOnPublicBracket } from '../src/lib/publicBracket.ts';
 import { newPlayerSalt, rekeyPlayers } from './player-ids.ts';
 import { openDatabase, photoIds } from './migrate.ts';
 import { acquireLock } from './lock.ts';
@@ -837,7 +837,7 @@ export function createApi(opts: ApiOptions) {
     if (checkin) return publicCheckIn(req, res, checkin[1]);
     // Anyone following a bracket: the link is the key.
     const bracket = url.pathname.match(/^\/api\/public\/bracket\/([^/]+)$/);
-    if (bracket) return publicBracket(req, res, bracket[1]);
+    if (bracket) return publicBracket(req, res, bracket[1], url.searchParams.get('me') ?? undefined);
     // Whoever downloads the week's print files: the link is the key.
     const desk = url.pathname.match(/^\/api\/public\/print\/([^/]+)(\/[^?]*)?$/);
     if (desk) return publicPrint(req, res, url, desk[1], desk[2] ?? '');
@@ -1401,7 +1401,7 @@ export function createApi(opts: ApiOptions) {
   }
 
   /** The live bracket: the link (store.publicBracket.token, switched on) shows one store's bracket — names, results, stations. No session, nothing else about the store. */
-  function publicBracket(req: IncomingMessage, res: ServerResponse, token: string) {
+  function publicBracket(req: IncomingMessage, res: ServerResponse, token: string, me?: string) {
     if (req.method !== 'GET') return send(res, 405, { code: 'bad-request', error: 'GET only' });
     const ip = clientIp(req, trustProxy);
     const wait = bracketLimiter.ipBlockedFor(ip);
@@ -1410,7 +1410,7 @@ export function createApi(opts: ApiOptions) {
     bracketLimiter.attempt(ip, null, !store);
     const event = store && docs.events[store.eventId];
     if (!store || !event) return send(res, 404, { code: 'not-found', error: 'This bracket isn’t public right now.' });
-    return send(res, 200, publicBracketOf(store, event, Object.values(docs.stores)));
+    return send(res, 200, publicBracketOf(store, event, Object.values(docs.stores), me));
   }
 
   /* ---------- public self check-in ---------- */
@@ -1466,7 +1466,9 @@ export function createApi(opts: ApiOptions) {
     if (r.kind === 'bad-phone') return send(res, 400, { code: 'bad-request', error: 'Type the phone number you registered with.' });
     if (r.kind === 'no-match') return send(res, 404, { code: 'no-match', error: 'We couldn’t find that number. Check it, or ask at the desk.' });
     if (r.kind === 'ambiguous') return send(res, 409, { code: 'ambiguous', error: 'ask at the desk' });
-    if (r.kind === 'already') return send(res, 200, { ok: true, name: r.name, already: true });
+    // The player proved the number at the venue: hand them their own key for the bracket link ("me"), so it opens on their card.
+    const meOf = (s: Store, playerId: string) => (s.publicBracket?.on ? { me: playerKey(s.publicBracket.token, playerId) } : {});
+    if (r.kind === 'already') return send(res, 200, { ok: true, name: r.name, already: true, ...meOf(store, r.playerId) });
 
     // Committed exactly like a batch (validated, new seq, broadcast to whoever may see the store).
     const id = `player-${randomBytes(12).toString('base64url')}`;
@@ -1476,7 +1478,7 @@ export function createApi(opts: ApiOptions) {
     check(work, touched, true);
     const n = commit(id, sha256(canonical({ ops })), work, touched, id, ops);
     log('info', 'self-checkin', { principal: 'player', store: store.id, seq: n });
-    return send(res, 200, { ok: true, name: r.name, already: false });
+    return send(res, 200, { ok: true, name: r.name, already: false, ...meOf(r.next, r.playerId) });
   }
 
   return {
