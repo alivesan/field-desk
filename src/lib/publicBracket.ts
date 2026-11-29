@@ -5,6 +5,12 @@
  *
  * The answer names players and nothing else: no player ids (they are derived from the phone), phones,
  * check-in times, on-spot details or winners' contact details. A player is told apart by seed.
+ *
+ * "Me": a player's key is a short keyed hash of the link's token and their player id, so it says nothing about
+ * the phone and changes when HQ makes a new link. Only the QR check-in hands it out, to the player who just
+ * proved their number at the venue; the bracket itself never carries keys, so nobody can claim to be someone
+ * else. With ?me=<key> the answer adds that one player's card (name, in-game name, checked in or not), also
+ * before the bracket is out. There is no lookup by phone here: nobody away from the venue can test who registered.
  */
 import type { Store, TournamentEvent } from './types.ts';
 import { matchNo, roundCount } from './bracket.ts';
@@ -13,6 +19,8 @@ import { campaignStoreNames, storeShortName } from './names.ts';
 import { storeDate } from './recce.ts';
 import { feederOf } from './day-ui.ts';
 import { finalResult } from './winnerInput.ts';
+import { sha256Hex } from './phone.ts';
+import { marketingText } from './marketing.ts';
 
 export interface PublicMatch {
   id: string;
@@ -46,11 +54,52 @@ export interface PublicBracketView {
   matches: PublicMatch[];
   champion: string | null;
   updatedAt: string; // ISO — the latest match start / finish (else the store's last edit)
+  info: PublicInfo;
+  me?: PublicMe; // only when asked for with a key that matches a player
 }
 
-/** What anyone holding the store's bracket link may see. `siblingNames` are the campaign's store names (for the short name). */
-export function publicBracketView(store: Store, event: TournamentEvent, siblingNames: string[]): PublicBracketView {
+/** What a player needs before the day: where, when to report, and the rules — the same words as the night-before message. No start time: the bracket comes out when the desk releases it. */
+export interface PublicInfo {
+  address?: string;
+  mapsUrl?: string; // http(s) only
+  venue?: string; // where in the store
+  reportingTime?: string;
+  rules?: string[]; // one rule a line, without the leading dash
+}
+
+/** One player's own card. */
+export interface PublicMe {
+  key: string;
+  name: string;
+  ign?: string;
+  seed: number;
+  checkedIn: boolean;
+}
+
+/** A player's "me" key on this link: 12 hex characters of SHA-256(token, player id). */
+export const playerKey = (token: string, playerId: string) => sha256Hex(`${token}\u0000me\u0000${playerId}`).slice(0, 12);
+
+export const ME_KEY = /^[0-9a-f]{12}$/;
+
+/** Where and when, from the store and the campaign's marketing settings (rules split into lines). */
+export function publicInfo(store: Store, event: TournamentEvent): PublicInfo {
+  const m = marketingText(event, event.marketing ?? {});
+  const clean = (s: string | undefined) => (s ?? '').trim();
+  const rules = /\[.* missing\]/.test(m.rules) ? [] : m.rules.split('\n').map((l) => l.replace(/^\s*[–—-]\s*/, '').trim()).filter(Boolean);
+  const maps = clean(store.mapsUrl);
+  return {
+    ...(clean(store.address) ? { address: clean(store.address) } : {}),
+    ...(/^https?:\/\//i.test(maps) ? { mapsUrl: maps } : {}),
+    ...(clean(store.venue) ? { venue: clean(store.venue) } : {}),
+    ...(clean(m.reportingTime) ? { reportingTime: clean(m.reportingTime) } : {}),
+    ...(rules.length ? { rules } : {}),
+  };
+}
+
+/** What anyone holding the store's bracket link may see. `siblingNames` are the campaign's store names (for the short name). `me`: a player's key, for their card. */
+export function publicBracketView(store: Store, event: TournamentEvent, siblingNames: string[], me?: string): PublicBracketView {
   const day = store.day;
+  const token = store.publicBracket?.token ?? '';
   const player = new Map(day.players.map((p) => [p.id, p]));
   const side = (id: string | null) => {
     const p = id ? player.get(id) : undefined;
@@ -85,6 +134,7 @@ export function publicBracketView(store: Store, event: TournamentEvent, siblingN
     });
   const champion = finalResult(day.matches)?.winner;
   const times = day.matches.flatMap((m) => [m.startedAt, m.endedAt]).filter((t): t is string => !!t);
+  const mine = token && typeof me === 'string' && ME_KEY.test(me) ? day.players.find((p) => playerKey(token, p.id) === me) : undefined;
   return {
     store: storeShortName(store.name, siblingNames),
     city: store.city,
@@ -95,11 +145,45 @@ export function publicBracketView(store: Store, event: TournamentEvent, siblingN
     matches,
     champion: (champion && player.get(champion)?.name) || null,
     updatedAt: times.sort().pop() ?? store.updatedAt ?? event.createdAt,
+    info: publicInfo(store, event),
+    ...(mine ? { me: { key: me!, name: mine.name, ...(mine.ign ? { ign: mine.ign } : {}), seed: mine.seed, checkedIn: !!day.checkIn[mine.id] } } : {}),
   };
 }
 
 /** The bracket view for a store, with the campaign's other stores supplying the short name. */
-export const publicBracketOf = (store: Store, event: TournamentEvent, all: Iterable<Store>) => publicBracketView(store, event, campaignStoreNames(all, event.id));
+export const publicBracketOf = (store: Store, event: TournamentEvent, all: Iterable<Store>, me?: string) => publicBracketView(store, event, campaignStoreNames(all, event.id), me);
+
+/* ---------- what a player's own matches say ---------- */
+
+export type MyState =
+  | { kind: 'waiting' } // no bracket yet
+  | { kind: 'absent' } // the bracket is out and they aren't in it
+  | { kind: 'live'; match: PublicMatch; opponent: string | null; station?: number }
+  | { kind: 'next'; match: PublicMatch; opponent: string | null; soon: boolean }
+  | { kind: 'out'; match: PublicMatch; by: string | null }
+  | { kind: 'champion' };
+
+/** Where a player stands, by seed: on now, next (and whether it's among the next few to be called), out, or champion. */
+export function myState(matches: PublicMatch[], seed: number, total: number): MyState {
+  if (!matches.length) return { kind: 'waiting' };
+  const mine = matches.filter((m) => !m.bye && (m.aSeed === seed || m.bSeed === seed)).sort((x, y) => x.round - y.round);
+  const anyMine = matches.some((m) => m.aSeed === seed || m.bSeed === seed);
+  if (!anyMine) return { kind: 'absent' };
+  const side = (m: PublicMatch) => (m.aSeed === seed ? 'a' : 'b');
+  const other = (m: PublicMatch) => (side(m) === 'a' ? m.b : m.a);
+  const live = mine.find((m) => m.status === 'live');
+  if (live) return { kind: 'live', match: live, opponent: other(live), station: live.station };
+  const lost = mine.find((m) => m.status === 'done' && m.winner !== null && m.winner !== side(m));
+  if (lost) return { kind: 'out', match: lost, by: other(lost) };
+  const doubleOut = mine.find((m) => m.status === 'done' && m.winner === null);
+  if (doubleOut) return { kind: 'out', match: doubleOut, by: null };
+  const final = matches.find((m) => m.round === total - 1 && m.index === 0);
+  if (final && final.status === 'done' && final.winner && (final.winner === 'a' ? final.aSeed : final.bSeed) === seed) return { kind: 'champion' };
+  // Their next one: the earliest match not done they're in, or the match their last win feeds (opponent still to be decided).
+  const pending = mine.find((m) => m.status === 'pending');
+  if (pending) return { kind: 'next', match: pending, opponent: other(pending), soon: upNextIds(matches).has(pending.id) };
+  return { kind: 'waiting' };
+}
 
 /* ---------- the link (HQ's edits run inside updateStore) ---------- */
 
@@ -163,5 +247,26 @@ export function readPublicBracket(body: unknown): PublicBracketView | null {
     matches,
     champion: typeof b.champion === 'string' ? b.champion : null,
     updatedAt: typeof b.updatedAt === 'string' ? b.updatedAt : '',
+    info: readInfo(b.info),
+    ...(readMe(b.me) ? { me: readMe(b.me)! } : {}),
   };
+}
+
+const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+
+function readInfo(v: unknown): PublicInfo {
+  const i = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const maps = str(i.mapsUrl);
+  const rules = Array.isArray(i.rules) ? i.rules.filter((r): r is string => typeof r === 'string' && !!r.trim()) : [];
+  const out: PublicInfo = {};
+  for (const k of ['address', 'venue', 'reportingTime'] as const) if (str(i[k])) out[k] = str(i[k]);
+  if (maps && /^https?:\/\//i.test(maps)) out.mapsUrl = maps;
+  if (rules.length) out.rules = rules;
+  return out;
+}
+
+function readMe(v: unknown): PublicMe | null {
+  const m = v as Partial<PublicMe> | null;
+  if (!m || typeof m !== 'object' || typeof m.key !== 'string' || !ME_KEY.test(m.key) || typeof m.name !== 'string' || !Number.isInteger(m.seed)) return null;
+  return { key: m.key, name: m.name, ...(typeof m.ign === 'string' && m.ign ? { ign: m.ign } : {}), seed: m.seed as number, checkedIn: m.checkedIn === true };
 }
