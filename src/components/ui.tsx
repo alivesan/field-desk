@@ -141,12 +141,15 @@ export function Shell({ crumbs = [], children, wide }: { crumbs?: { label: strin
             )}
           </nav>
           {role === 'super' && (
-            <>
+            <nav className="mast-nav" aria-label="HQ pages">
               <a href="#/winners" className="mast-link">
                 Winners
               </a>
               <a href="#/steam" className="mast-link">
                 Steam
+              </a>
+              <a href="#/print" className="mast-link">
+                Print
               </a>
               <a href="#/marketing" className="mast-link">
                 Marketing
@@ -154,7 +157,7 @@ export function Shell({ crumbs = [], children, wide }: { crumbs?: { label: strin
               <a href="#/team" className="mast-link">
                 Team
               </a>
-            </>
+            </nav>
           )}
           <SyncStatus />
         </div>

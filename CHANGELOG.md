@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Print in the top bar.** HQ's header has **Print** next to Winners, Steam, Marketing and Team. It opens each campaign's print files (the week's sheet, Refresh, Apply, who has their files, the print desk link), starting on the campaign whose next event day is soonest, with a picker for the others (`#/print/<campaign>`). On a phone the five header links move to their own row under the logo.
 - **Audit fixes (security and match day).**
   - **A late tap from another phone can't wipe a result.** Recording a result, a walkover, **Cancel** and **Undo result** now carry what the phone saw (`match.finish` / `match.undo` gain `from`, and undo also `winner`). If the match changed on another device meanwhile (finished, called, or corrected), the command is refused with “M3 changed on another device — …” instead of erasing or overriding it. Commands from older app versions still work as before.
   - **Undo after a result in the Queue:** recording a result there is still one tap, and now an 8-second toast says “Asha won M3 · **Undo**”.
