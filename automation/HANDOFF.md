@@ -16,6 +16,8 @@ Status checked 30 November 2026 (Asia/Kolkata). This is the current starting poi
 
 The Git repository contains the reviewed automation source, workflow exports, tests and deployment templates under `automation/`. The running VM uses a **file copy, not a Git checkout**, at `/home/ubuntu/field-desk/automation`; `git pull` there will not update it. The production worker, mock, tests and Gmail workflow export were copied back into this repository on 30 November and passed the tests below. An n8n workflow export copied onto disk does not update the already imported workflow in n8n's database.
 
+The handoff is on branch `codex/toornament-feasibility` in [open PR #31](https://github.com/alivesan/field-desk/pull/31) targeting `main`. The PR's original description predates the OTP source sync; use this file for the current scope and verification state.
+
 Use the existing SSH key on the owner's Windows PC to reach only the automation VM:
 
 ```powershell
