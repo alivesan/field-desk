@@ -668,7 +668,7 @@
   border-top: 3px solid var(--accent);
   background: var(--paper);
   color: var(--ink);
-  box-shadow: 0 -12px 48px rgba(22, 21, 19, 0.28);
+  box-shadow: 0 -12px 48px rgba(14, 16, 21, 0.28);
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -676,7 +676,7 @@
   animation: sheet-in var(--dur-3) var(--ease-out);
 }
 .sheet::backdrop {
-  background: rgba(22, 21, 19, 0.42);
+  background: rgba(14, 16, 21, 0.42);
 }
 .sheet[open]::backdrop {
   animation: sheet-fade var(--dur-2) ease-out;
@@ -713,7 +713,7 @@
 @media (min-width: 640px) {
   .sheet {
     margin: auto;
-    box-shadow: 0 18px 60px rgba(22, 21, 19, 0.28);
+    box-shadow: 0 18px 60px rgba(14, 16, 21, 0.28);
   }
   .sheet-grab {
     display: none;
@@ -1082,7 +1082,7 @@ fieldset.sheet-actions[disabled] {
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #f3f0e8;
+  color: #f2f3f7;
 }
 .board-dot {
   display: inline-block;
@@ -1115,7 +1115,7 @@ fieldset.sheet-actions[disabled] {
   position: absolute;
   inset: -8% -6%;
   z-index: -1;
-  background: radial-gradient(55% 60% at 26% 52%, rgba(200, 54, 29, 0.3), transparent 72%);
+  background: radial-gradient(55% 60% at 26% 52%, rgba(157, 132, 255, 0.3), transparent 72%);
   animation: board-glow 6s ease-in-out infinite alternate;
 }
 @keyframes board-glow {
@@ -1133,7 +1133,7 @@ fieldset.sheet-actions[disabled] {
 }
 .board .board-champ h2 {
   max-width: 14ch;
-  color: #f3f0e8;
+  color: #f2f3f7;
   font-size: clamp(72px, 14vw, 240px);
   line-height: 0.95;
   animation: champ-rise 0.9s var(--ease-out) 0.15s both;
@@ -1150,7 +1150,7 @@ fieldset.sheet-actions[disabled] {
 }
 .board .board-champ.waiting h2 {
   max-width: none;
-  color: #f3f0e8;
+  color: #f2f3f7;
   animation: none;
 }
 .board .board-champ.waiting h2::after {

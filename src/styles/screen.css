@@ -250,7 +250,7 @@
   padding: 10px 14px 10px 10px;
   background: var(--paper);
   border: 1px solid var(--ink);
-  box-shadow: 0 8px 28px rgba(22, 21, 19, 0.18);
+  box-shadow: 0 8px 28px rgba(14, 16, 21, 0.18);
 }
 .pb-followqr .qr {
   width: clamp(96px, 11vw, 150px);

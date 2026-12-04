@@ -1340,18 +1340,25 @@ code {
 
 .board {
   min-height: 100vh;
-  background: #121110;
-  color: #f3f0e8;
+  /* The signed-in venue board: the broadcast system, dark — the same values as the venue TV (screen.css). */
+  background: #0d0f14;
+  color: #f2f3f7;
   padding: clamp(20px, 4vw, 56px);
-  --muted: #8d877c;
-  --rule: rgba(243, 240, 232, 0.16);
+  /* Text on the board is drawn in --paper (light on dark), so only the colours with a job change here. */
+  --muted: #a3a9b6;
+  --rule: rgba(242, 243, 247, 0.14);
+  --accent: #9d84ff;
+  --accent-soft: rgba(157, 132, 255, 0.16);
+  --live: #ff5a5f;
+  --ok: #5fd49a;
+  --warn: #f0b25a;
 }
 .board-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
   gap: 24px;
-  border-bottom: 1px solid #f3f0e8;
+  border-bottom: 1px solid #f2f3f7;
   padding-bottom: 20px;
 }
 .board-head h1 {
@@ -2012,7 +2019,7 @@ code {
   opacity: 1;
 }
 .lap-tab.on small {
-  color: rgba(243, 240, 232, 0.7);
+  color: rgba(242, 243, 247, 0.7);
 }
 .lap-panel {
   margin-top: 10px;
@@ -2333,10 +2340,10 @@ code {
   border-top: 3px solid var(--accent);
   background: var(--paper);
   color: var(--ink);
-  box-shadow: 0 18px 60px rgba(22, 21, 19, 0.28);
+  box-shadow: 0 18px 60px rgba(14, 16, 21, 0.28);
 }
 .ask::backdrop {
-  background: rgba(22, 21, 19, 0.42);
+  background: rgba(14, 16, 21, 0.42);
 }
 .ask form {
   padding: 22px 22px 18px;
