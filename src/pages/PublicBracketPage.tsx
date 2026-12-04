@@ -30,6 +30,13 @@ const POLL_MS = 15000;
 const TIMEOUT_MS = 15000;
 const FIT_KEY = 'fd.bracketFit';
 const MODE_KEY = 'fd.bracketView';
+// The venue TV keeps its own choice, apart from a player's phone. `?view=bracket` (or `rounds`) in the screen link wins,
+// so a link sent to the laptop by the desk opens in the view the admin picked.
+const SCREEN_MODE_KEY = 'fd.screenView';
+const screenModeFromUrl = (): Mode | null => {
+  const v = new URLSearchParams(location.search).get('view');
+  return v === 'bracket' || v === 'tree' ? 'tree' : v === 'rounds' ? 'rounds' : null;
+};
 const meStoreKey = (token: string) => `fd.me.${token}`;
 const FIT_MAX = 2.5; // a small bracket on a big TV grows, but not past this
 const WIDE = '(min-width: 900px)';
@@ -222,14 +229,20 @@ function PlayerPage({ view, fetchedAt, stale, onMe, screen, token }: { view: Pub
   const { matches, rounds: total } = view;
   const wide = useMedia(WIDE);
   const [modePref, setModePref] = useState<Mode | null>(() => {
-    const v = read(MODE_KEY);
+    const v = screen ? (screenModeFromUrl() ?? read(SCREEN_MODE_KEY)) : read(MODE_KEY);
     return v === 'rounds' || v === 'tree' ? v : null;
   });
-  // The venue screen shows rounds, not the tree: a whole bracket shrunk onto a TV can't be read across the room.
-  const mode: Mode = screen ? 'rounds' : (modePref ?? (wide ? 'tree' : 'rounds'));
+  // The venue screen starts in Rounds (big cards, readable across the room); Full bracket shows where the whole
+  // bracket is at, fitted to the TV. The choice stays on that screen and goes into its address.
+  const mode: Mode = screen ? (modePref ?? 'rounds') : (modePref ?? (wide ? 'tree' : 'rounds'));
   const setMode = (m: Mode) => {
     setModePref(m);
-    write(MODE_KEY, m);
+    if (screen) {
+      write(SCREEN_MODE_KEY, m);
+      const url = new URL(location.href);
+      url.searchParams.set('view', m === 'tree' ? 'bracket' : 'rounds');
+      history.replaceState(history.state, '', url);
+    } else write(MODE_KEY, m);
   };
 
   const me = view.me ?? null;
@@ -320,7 +333,7 @@ function PlayerPage({ view, fetchedAt, stale, onMe, screen, token }: { view: Pub
             <span className="pb-stats label">
               {players} players · {played}/{real} played{live.length ? ` · ${live.length} live` : ''}
             </span>
-            <div className={cx('pb-mode', screen && 'pb-hide')} role="group" aria-label="Bracket view">
+            <div className="pb-mode" role="group" aria-label="Bracket view">
               <button type="button" className={cx(mode === 'rounds' && 'on')} aria-pressed={mode === 'rounds'} onClick={() => setMode('rounds')}>
                 Rounds
               </button>
@@ -346,7 +359,7 @@ function PlayerPage({ view, fetchedAt, stale, onMe, screen, token }: { view: Pub
           )}
 
           {tree ? (
-            <TreeView view={view} wide={wide} followed={followed} dimOthers={follow !== null} onFollow={setFollow} forceFit={screen} />
+            <TreeView view={view} wide={wide} followed={followed} dimOthers={follow !== null} onFollow={setFollow} screen={screen} />
           ) : (
             <RoundsView view={view} followed={followed} dimOthers={follow !== null} mySeed={me?.seed ?? null} path={path} round={screen ? roundInPlay(matches) : round} setRound={setRound} onFollow={setFollow} />
           )}
@@ -659,9 +672,26 @@ function Info({ info, open }: { info: PublicInfo; open?: boolean }) {
 
 /* ---------- the full bracket: the tree, with Fit ---------- */
 
-function TreeView({ view, wide, followed, dimOthers, onFollow, forceFit = false }: { view: PublicBracketView; wide: boolean; followed: number | null; dimOthers: boolean; onFollow: (seed: number | null) => void; forceFit?: boolean }) {
+/**
+ * `screen` (the venue TV): always fitted, and drawn the broadcast way — the two halves of the bracket face each other
+ * and meet at the final in the middle, so it's half as tall and the names come out twice as big. An opening round
+ * that was mostly byes is dropped once it's over (it is 16 rows of "Bye" with 17–20 players).
+ */
+function TreeView({ view, wide, followed, dimOthers, onFollow, screen = false }: { view: PublicBracketView; wide: boolean; followed: number | null; dimOthers: boolean; onFollow: (seed: number | null) => void; screen?: boolean }) {
   const { matches, rounds: total } = view;
-  const columns = Array.from({ length: total }, (_, r) => matches.filter((m) => m.round === r).sort((a, b) => a.index - b.index));
+  const forceFit = screen;
+  const byRound = Array.from({ length: total }, (_, r) => matches.filter((m) => m.round === r).sort((a, b) => a.index - b.index));
+  const r0 = byRound[0] ?? [];
+  const from = screen && total > 2 && r0.length > 0 && r0.every((m) => m.status === 'done') && r0.filter((m) => m.bye).length * 2 > r0.length ? 1 : 0;
+  const mirror = screen && total - from >= 2;
+  const span = Array.from({ length: Math.max(0, total - 1 - from) }, (_, i) => from + i);
+  const columns: { r: number; side: 'l' | 'c' | 'r'; list: PublicMatch[] }[] = mirror
+    ? [
+        ...span.map((r) => ({ r, side: 'l' as const, list: byRound[r].slice(0, Math.ceil(byRound[r].length / 2)) })),
+        { r: total - 1, side: 'c' as const, list: byRound[total - 1] },
+        ...[...span].reverse().map((r) => ({ r, side: 'r' as const, list: byRound[r].slice(Math.ceil(byRound[r].length / 2)) })),
+      ]
+    : byRound.map((list, r) => ({ r, side: 'l' as const, list }));
   const [fitPref, setFitPref] = useState<boolean | null>(() => {
     const v = read(FIT_KEY);
     return v === null ? null : v === '1';
@@ -732,8 +762,10 @@ function TreeView({ view, wide, followed, dimOthers, onFollow, forceFit = false 
         const f = feederMatch(m, side, matches);
         const from = f && at.get(f.id);
         if (!f || !from) continue;
-        const mid = Math.round(from.r + (to.l - from.r) / 2);
-        list.push({ key: `${f.id}>${m.id}`, from: f.id, to: m.id, d: `M${Math.round(from.r)} ${Math.round(from.y)}H${mid}V${Math.round(to.y)}H${Math.round(to.l)}`, tone: wireTone(f) });
+        // Left to right, or right to left on the mirrored half of the TV bracket.
+        const [x1, x2] = from.r <= to.l ? [from.r, to.l] : [from.l, to.r];
+        const mid = Math.round(x1 + (x2 - x1) / 2);
+        list.push({ key: `${f.id}>${m.id}`, from: f.id, to: m.id, d: `M${Math.round(x1)} ${Math.round(from.y)}H${mid}V${Math.round(to.y)}H${Math.round(x2)}`, tone: wireTone(f) });
       }
     }
     const [w, h] = [el.offsetWidth, el.offsetHeight];
@@ -783,7 +815,7 @@ function TreeView({ view, wide, followed, dimOthers, onFollow, forceFit = false 
       <div className="pb-nav">
         {!fitting && (
           <div className="pb-pick" role="group" aria-label="Jump to a round">
-            {columns.map((list, r) => {
+            {byRound.map((list, r) => {
               const live = list.some((m) => m.status === 'live');
               const done = list.every((m) => m.status === 'done');
               return (
@@ -796,21 +828,23 @@ function TreeView({ view, wide, followed, dimOthers, onFollow, forceFit = false 
             })}
           </div>
         )}
-        <button type="button" className={cx('pb-fit', fitting && 'on')} aria-pressed={fitting} title="Show the whole bracket on the screen" onClick={() => setFit(!fitting)}>
-          {fitting ? 'Fitted' : 'Fit to screen'}
-        </button>
+        {!forceFit && (
+          <button type="button" className={cx('pb-fit', fitting && 'on')} aria-pressed={fitting} title="Show the whole bracket on the screen" onClick={() => setFit(!fitting)}>
+            {fitting ? 'Fitted' : 'Fit to screen'}
+          </button>
+        )}
       </div>
 
       <div className={cx('pb-scroll', fitting && 'fit', dimOthers && 'following')} ref={scroller} onScroll={onScroll}>
         <div className="pb-stage" style={fitting && box.w ? { width: box.w * box.scale, height: box.h * box.scale } : undefined}>
-          <div className="pb-chart" ref={chart} style={{ ['--rounds' as string]: total, ...(fitting && box.w ? { transform: `scale(${box.scale})` } : {}) }}>
+          <div className={cx('pb-chart', mirror && 'mirror')} ref={chart} style={{ ['--rounds' as string]: columns.length, ...(fitting && box.w ? { transform: `scale(${box.scale})` } : {}) }}>
             <svg className="pb-wires" width={wires.w} height={wires.h} aria-hidden>
               {wireList.map((w) => (
                 <path key={w.key} d={w.d} className={cx('pb-wire', w.tone, followed !== null && (isOn(w) ? 'on' : dimOthers ? 'dim' : ''))} />
               ))}
             </svg>
-            {columns.map((list, r) => (
-              <div key={r} className="pb-round">
+            {columns.map(({ r, side, list }) => (
+              <div key={`${side}${r}`} className={cx('pb-round', side === 'c' && 'final')}>
                 <div className="pb-round-head">
                   <span className="label">{playerRoundName(r, total, matches)}</span>
                   <span className="label">{list.every((m) => m.status === 'done') ? 'all done' : `${list.filter((m) => m.status === 'done').length}/${list.length} done`}</span>

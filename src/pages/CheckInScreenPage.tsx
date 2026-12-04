@@ -52,6 +52,16 @@ export function CheckInScreenPage({ token }: { token: string }) {
     }
   }, [token]);
 
+  // The TV is always the dark broadcast look, whatever this browser chose for the staff pages (not saved).
+  useEffect(() => {
+    const root = document.documentElement;
+    const was = root.dataset.theme;
+    root.dataset.theme = 'dark';
+    return () => {
+      if (was) root.dataset.theme = was;
+    };
+  }, []);
+
   useEffect(() => {
     void fetchInfo();
     const t = setInterval(() => void fetchInfo(), POLL_MS);

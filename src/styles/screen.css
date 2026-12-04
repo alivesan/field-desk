@@ -332,3 +332,12 @@
 .pb.pb-screen .pb-followqr .qr {
   width: 92px;
 }
+
+/* Full bracket on the TV: the chart gets the whole width; the QR keeps to the same edge so it clears the header. */
+.pb.pb-screen.pb-treemode {
+  padding-left: 24px;
+  padding-right: 24px;
+}
+.pb.pb-screen.pb-treemode .pb-followqr {
+  right: 24px;
+}

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Full bracket on the venue TV.** The venue screen (`/s/<token>`) still shows the QR check-in until the bracket is released, then the live bracket. It now has the **Rounds | Full bracket** switch too: Rounds (big cards for the round being played) stays the default; **Full bracket** shows where the whole bracket is at, drawn the broadcast way — the two halves face each other and meet at the final in the middle, fitted to the TV, with Playing now above it. Once the opening round is over and was mostly byes, the TV leaves it out so the names stay readable (at 17 players the tree is about three times bigger than before). The choice stays on that TV and goes into its address (`?view=bracket` or `?view=rounds`), so a link sent to the laptop by the desk can open straight in full-bracket mode. The TV is always dark, whatever theme that browser uses for the staff pages.
+
 - **Redesign: esports-broadcast look, minimal and clean** (see DESIGN.md, PRODUCT.md). Replaces the cream paper, serif headings and red accent across every screen, with no change to how anything works.
   - **Two themes, dark by default:** graphite + safety orange (`#18191b`, `#ff4a1f`), or warm light + burnt orange (`#f4f1ea`, `#b23c0a`) for bright shop light. A sun/moon switch in the top bar sets it per device (remembered on that phone); player pages follow it. One sans (Geist), bold for names and headings; orange for actions, "now" and the player's own card; red only for the LIVE dot; green for wins, amber for up next.
   - Broadcast plates: slanted tags (LIVE, OPEN, UP NEXT) and station names as slanted plates that turn orange when live. Tabular numbers everywhere. Text on a filled plate follows the plate (`--on-*` tokens), so it reads in both themes.
