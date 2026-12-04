@@ -111,6 +111,12 @@ export interface MatchDay {
   version?: number; // bumped by every server-applied tournament command; absent = 0
   checkInSource?: Record<string, 'self' | 'staff'>; // playerId -> who checked them in (absent = staff)
   selfCheckIn?: SelfCheckIn; // the store's player QR check-in
+  // The bracket goes out to players only after the group photo (standee in the middle, players either side): a new
+  // bracket (bracket.build / bracket.load) is held; the desk takes the photo and releases it (src/lib/release.ts).
+  bracketHeld?: true; // set by the bracket commands; while true players, the venue screen and match calls don't see it
+  groupPhotos?: PhotoRef[]; // the group photo(s) taken before release
+  releasedAt?: string; // ISO — when the desk released the bracket
+  releasedBy?: string; // who released it
   onSpot?: OnSpotEntry[]; // players registered at the desk on the day, oldest first (commands only)
   winners?: Winners; // winner + runner-up details the admin collects after the final (commands only)
 }

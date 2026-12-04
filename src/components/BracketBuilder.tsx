@@ -44,7 +44,7 @@ export function BracketBuilder({ day, stationsNow, onBuild }: { day: MatchDay; s
       shuffle ? 'The order is shuffled.' : '',
     ].filter(Boolean);
     if (!(await askConfirm(`Create the bracket? ${lines.join(' ')}`, { ok: 'Create bracket' }))) return;
-    onBuild({ type: 'bracket.build', stations: stations ?? stationsNow, ...(who === 'checked-in' ? { checkedInOnly: true as const } : {}), ...(open ? { open } : {}), ...(shuffle ? { shuffle: true as const } : {}) });
+    onBuild({ type: 'bracket.build', hold: true, stations: stations ?? stationsNow, ...(who === 'checked-in' ? { checkedInOnly: true as const } : {}), ...(open ? { open } : {}), ...(shuffle ? { shuffle: true as const } : {}) });
   };
 
   return (

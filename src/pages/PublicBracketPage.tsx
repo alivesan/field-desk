@@ -103,11 +103,12 @@ function initialMe(token: string): string | null {
   return kept && ME_KEY.test(kept) ? kept : null;
 }
 
-export function PublicBracketPage({ token }: { token: string }) {
+/** `screen`: the venue check-in screen showing the bracket to the room — the full bracket fitted, what's on now, no player card. */
+export function PublicBracketPage({ token, screen = false }: { token: string; screen?: boolean }) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [stale, setStale] = useState(false);
   const [fetchedAt, setFetchedAt] = useState(0);
-  const [me, setMeState] = useState<string | null>(() => initialMe(token));
+  const [me, setMeState] = useState<string | null>(() => (screen ? null : initialMe(token)));
   const meRef = useRef(me);
   meRef.current = me;
   const busy = useRef(false);
@@ -211,19 +212,20 @@ export function PublicBracketPage({ token }: { token: string }) {
         </main>
       </div>
     );
-  return <PlayerPage view={view} fetchedAt={fetchedAt} stale={stale} onMe={setMe} />;
+  return <PlayerPage view={view} fetchedAt={fetchedAt} stale={stale} onMe={setMe} screen={screen} />;
 }
 
 /* ---------- the page ---------- */
 
-function PlayerPage({ view, fetchedAt, stale, onMe }: { view: PublicBracketView; fetchedAt: number; stale: boolean; onMe: (key: string | null) => void }) {
+function PlayerPage({ view, fetchedAt, stale, onMe, screen }: { view: PublicBracketView; fetchedAt: number; stale: boolean; onMe: (key: string | null) => void; screen: boolean }) {
   const { matches, rounds: total } = view;
   const wide = useMedia(WIDE);
   const [modePref, setModePref] = useState<Mode | null>(() => {
     const v = read(MODE_KEY);
     return v === 'rounds' || v === 'tree' ? v : null;
   });
-  const mode: Mode = modePref ?? (wide ? 'tree' : 'rounds');
+  // The venue screen shows rounds, not the tree: a whole bracket shrunk onto a TV can't be read across the room.
+  const mode: Mode = screen ? 'rounds' : (modePref ?? (wide ? 'tree' : 'rounds'));
   const setMode = (m: Mode) => {
     setModePref(m);
     write(MODE_KEY, m);
@@ -277,7 +279,7 @@ function PlayerPage({ view, fetchedAt, stale, onMe }: { view: PublicBracketView;
 
   const tree = mode === 'tree' && matches.length > 0;
   return (
-    <div className={cx('pb', tree ? 'pb-treemode' : 'pb-flow')}>
+    <div className={cx('pb', tree ? 'pb-treemode' : 'pb-flow', screen && 'pb-screen')}>
       <Head view={view} fetchedAt={fetchedAt} stale={stale} />
 
       {me && state && <MeCard me={me} state={state} path={path} matches={matches} total={total} onPick={toRound} onForget={() => onMe(null)} />}
@@ -307,7 +309,7 @@ function PlayerPage({ view, fetchedAt, stale, onMe }: { view: PublicBracketView;
             <span className="pb-stats label">
               {players} players · {played}/{real} played{live.length ? ` · ${live.length} live` : ''}
             </span>
-            <div className="pb-mode" role="group" aria-label="Bracket view">
+            <div className={cx('pb-mode', screen && 'pb-hide')} role="group" aria-label="Bracket view">
               <button type="button" className={cx(mode === 'rounds' && 'on')} aria-pressed={mode === 'rounds'} onClick={() => setMode('rounds')}>
                 Rounds
               </button>
@@ -317,7 +319,7 @@ function PlayerPage({ view, fetchedAt, stale, onMe }: { view: PublicBracketView;
             </div>
           </div>
 
-          {live.length > 0 && !tree && <LiveNow live={live} mySeed={me?.seed ?? null} />}
+          {live.length > 0 && (!tree || screen) && <LiveNow live={live} mySeed={me?.seed ?? null} />}
 
           {follow !== null && follow !== me?.seed && nameOfSeed(follow) && (
             <div className="pb-follow" role="status">
@@ -333,13 +335,13 @@ function PlayerPage({ view, fetchedAt, stale, onMe }: { view: PublicBracketView;
           )}
 
           {tree ? (
-            <TreeView view={view} wide={wide} followed={followed} dimOthers={follow !== null} onFollow={setFollow} />
+            <TreeView view={view} wide={wide} followed={followed} dimOthers={follow !== null} onFollow={setFollow} forceFit={screen} />
           ) : (
-            <RoundsView view={view} followed={followed} dimOthers={follow !== null} mySeed={me?.seed ?? null} path={path} round={round} setRound={setRound} onFollow={setFollow} />
+            <RoundsView view={view} followed={followed} dimOthers={follow !== null} mySeed={me?.seed ?? null} path={path} round={screen ? roundInPlay(matches) : round} setRound={setRound} onFollow={setFollow} />
           )}
 
-          {!tree && <Info info={view.info} />}
-          {!tree && !me && <p className="pb-hint label">Tap a name to follow that player. Checked in with the QR at the desk? Open the link it gave you to see your own matches here.</p>}
+          {!tree && !screen && <Info info={view.info} />}
+          {!tree && !me && !screen && <p className="pb-hint label">Tap a name to follow that player. Checked in with the QR at the desk? Open the link it gave you to see your own matches here.</p>}
         </>
       )}
       <Confetti run={cheer} />
@@ -646,7 +648,7 @@ function Info({ info, open }: { info: PublicInfo; open?: boolean }) {
 
 /* ---------- the full bracket: the tree, with Fit ---------- */
 
-function TreeView({ view, wide, followed, dimOthers, onFollow }: { view: PublicBracketView; wide: boolean; followed: number | null; dimOthers: boolean; onFollow: (seed: number | null) => void }) {
+function TreeView({ view, wide, followed, dimOthers, onFollow, forceFit = false }: { view: PublicBracketView; wide: boolean; followed: number | null; dimOthers: boolean; onFollow: (seed: number | null) => void; forceFit?: boolean }) {
   const { matches, rounds: total } = view;
   const columns = Array.from({ length: total }, (_, r) => matches.filter((m) => m.round === r).sort((a, b) => a.index - b.index));
   const [fitPref, setFitPref] = useState<boolean | null>(() => {
@@ -654,7 +656,7 @@ function TreeView({ view, wide, followed, dimOthers, onFollow }: { view: PublicB
     return v === null ? null : v === '1';
   });
   // Nobody has chosen yet: a big screen (a TV) starts fitted; a phone scrolls, and Fit shows the whole thing at once.
-  const fitting = fitPref ?? (wide && typeof matchMedia === 'function' && matchMedia('(min-width: 1100px)').matches);
+  const fitting = forceFit || (fitPref ?? (wide && typeof matchMedia === 'function' && matchMedia('(min-width: 1100px)').matches));
   const setFit = (on: boolean) => {
     setFitPref(on);
     write(FIT_KEY, on ? '1' : '0');

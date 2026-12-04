@@ -715,3 +715,47 @@ ul.roster .roster-row .pmain:focus-visible .pname {
   justify-content: center;
   white-space: nowrap;
 }
+
+/* Folded parts of the QR panel (the QR on this phone, recent QR check-ins): closed by default so the player list stays close. */
+.selfci-fold {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--rule);
+  padding-top: 0;
+}
+.selfci-fold > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font: 500 12px/1.2 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  cursor: pointer;
+  list-style: none;
+}
+.selfci-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.selfci-fold > summary::after {
+  content: '+';
+  margin-left: auto;
+  font: 400 18px/1 var(--mono);
+  color: var(--muted);
+}
+.selfci-fold[open] > summary::after {
+  content: '−';
+}
+.selfci-fold .selfci-qr {
+  width: min(240px, 100%);
+  margin: 4px auto 0;
+}
+.selfci-fold .selfci-link {
+  margin-bottom: 12px;
+}
+.selfci-actions .btn {
+  text-decoration: none;
+}
+.joined-more {
+  color: color-mix(in srgb, var(--paper) 70%, transparent);
+  font-weight: 400;
+}

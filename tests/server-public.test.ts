@@ -72,14 +72,16 @@ function openStream(t: TestServer, cookie: string) {
   };
 }
 
-test('public GET: store, campaign, date and open — never players; unknown / malformed token → 404', async () => {
+test('public GET: store, campaign, date, open and counts — never players; unknown / malformed token → 404', async () => {
   const { t } = await setup();
   try {
     const r = await t.json(`/api/public/checkin/${TOKEN}`);
     assert.equal(r.status, 200);
     assert.match(r.body.bracketPath, /^\/b\/[A-Za-z0-9_-]{16,64}$/, 'the store’s bracket link (on by default)');
     const { bracketPath: _link, ...rest } = r.body;
-    assert.deepEqual(rest, { store: 'Store s1', campaign: 'Synthetic Campaign', date: '2026-10-24', open: true });
+    const { here, total, bracketOut, ...info } = rest;
+    assert.deepEqual(info, { store: 'Store s1', campaign: 'Synthetic Campaign', date: '2026-10-24', open: true });
+    assert.deepEqual([typeof here, total, typeof bracketOut], ['number', players.length, 'boolean'], 'counts for the venue screen, nothing more');
     const raw = JSON.stringify(r.body);
     for (const p of players) {
       assert.ok(!raw.includes(p.name), 'no player names');

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Event-day changes from a full simulation (HQ and admin side by side, 20 players).**
+  - **Group photo before the bracket goes out.** A bracket built here or loaded from Toornament (by HQ or the 12:30 check) is now *held*: players' pages and the venue screen say it isn't out yet, and no match can be called. Match day shows **Before the bracket goes out — Group photo, then release**: take the photo (standee in the middle, players on both sides), then **Release the bracket**. Before 12:30 (the campaign's Toornament check time) it asks first. HQ can release without a photo if the desk can't take one, and sees the photo and who released it on the store's page. The campaign card says "bracket waiting for the group photo" until then.
+  - **Venue check-in screen** (`/s/<token>`): one link for a TV or laptop by the desk, no sign-in. It shows the store, a big QR, three steps and "17 of 21 players here" counting up. Once the bracket is released it becomes the live bracket for the room: Playing now, then the current round in big cards, moving on by itself. Counts only, never names. Match day → Player QR check-in has **Open check-in screen ↗** and **Copy screen link**.
+  - **Free stations take next-round matches.** When the current round can't use a station, the Queue offers the next-round matches whose players are both here (they wait on no result), marked **Early**. Stations no longer sit idle while the round's last matches finish.
+  - **HQ sees who's here:** "17 of 21 here" on the campaign card and on the store's Players tab.
+  - **Mark event finished** moved to the bottom of the store's page as a plain button.
+  - **Admin QR panel is shorter:** the QR and the recent QR check-ins fold away, so the player search sits right under it. A rush of QR check-ins shows one notice ("Aman K. checked in by QR · +3 more"), not a stack covering the page.
+  - The check-in info (`GET /api/public/checkin/:token`) adds `here`, `total` and `bracketOut`: counts only.
+  - Dockerfile: the runtime copies the new `src/lib/release.ts`.
+
 - **Player page (the store's bracket link, `/b/<token>`).** The link players get the night before is now their page for the day.
   - **Before the bracket is out:** "The bracket isn't out yet. It appears here as soon as the desk releases it", with no countdown (the desk decides when). Under it: **Where & when** (report-by time, address, where in the store, **Open in Maps**) and the **Tournament rules**, the same words as the night-before message.
   - **Your card, from the QR check-in only.** After checking in at the venue, **Open my player card** opens the page on the player's own card: name, in-game name, seed, checked in, and their next match, opponent and round. When the desk calls them, the card turns red with "You're on — Station 2", the phone buzzes and the tab title says so. Afterwards: out in which round and to whom, or Champion. The key in that link is a short keyed hash of the link and the player (`?me=`, kept on the phone, taken out of the address). The bracket itself carries no keys and there is no "this is me" or lookup by number, so nobody can take someone else's card or test who registered from home. **Not you?** forgets it on that phone.

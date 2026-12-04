@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import { ErrorBoundary, StartupFailure } from './components/ErrorBoundary.tsx';
 import { CheckInPage } from './pages/CheckInPage.tsx';
+import { CheckInScreenPage } from './pages/CheckInScreenPage.tsx';
 import { PrintDeskPage } from './pages/PrintDeskPage.tsx';
 import { PublicBracketPage } from './pages/PublicBracketPage.tsx';
 import { ConfirmHost, ToastHost } from './components/ui.tsx';
@@ -21,13 +22,25 @@ const root = createRoot(document.getElementById('root')!);
 // no local storage of anyone's data — just the check-in form. Never starts the staff app.
 const checkInToken = location.pathname.match(/^\/c\/([A-Za-z0-9_-]{16,64})\/?$/)?.[1];
 
+// The venue check-in screen is https://host/s/<check-in token>: for a TV at the venue — the QR and "14 of 21 here",
+// then the live bracket once it's out. Public, no sign-in, no sync engine; it carries the same token the QR does.
+const screenToken = location.pathname.match(/^\/s\/([A-Za-z0-9_-]{16,64})\/?$/)?.[1];
+
 // The print desk's link is https://host/p/<token>: public too — this week's print files, no sign-in, no sync engine.
 const printToken = location.pathname.match(/^\/p\/([A-Za-z0-9_-]{16,64})\/?$/)?.[1];
 
 // A store's live bracket is https://host/b/<token>: public too — the bracket as it stands, no sign-in, no sync engine.
 const bracketToken = location.pathname.match(/^\/b\/([A-Za-z0-9_-]{16,64})\/?$/)?.[1];
 
-if (bracketToken) {
+if (screenToken) {
+  root.render(
+    <StrictMode>
+      <ErrorBoundary>
+        <CheckInScreenPage token={screenToken} />
+      </ErrorBoundary>
+    </StrictMode>,
+  );
+} else if (bracketToken) {
   root.render(
     <StrictMode>
       <ErrorBoundary>

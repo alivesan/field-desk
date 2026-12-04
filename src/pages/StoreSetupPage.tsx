@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { discardWork, sendCommand, useApp, usePendingWork, useSync } from '../lib/db.ts';
+import { discardWork, sendCommand, updateStore, useApp, usePendingWork, useSync } from '../lib/db.ts';
+import { PhotoSlot } from '../components/PhotoSlot.tsx';
 import { applyCommand, dayVersion, type Command, type CommandContext } from '../lib/commands.ts';
 import { matchNo, roundCount, roundName } from '../lib/bracket.ts';
 import { cleanIgn, isPhone, MAX_IGN, normalizePhone, playerIdFor, sharedPlayerId } from '../lib/phone.ts';
@@ -51,10 +52,11 @@ export function StoreSetupPage({ storeId }: { storeId: string }) {
 
   const day = store.day;
   const started = underway(day);
+  const here = day.players.filter((p) => !!day.checkIn[p.id]).length;
   const current: Step = step ?? (day.matches.length ? 'bracket' : 'players');
   const steps: { key: Step; n: string; title: string; status: string; done: boolean }[] = [
-    { key: 'players', n: '01', title: 'Players', done: day.players.length > 0, status: day.players.length ? `${day.players.length} players` : 'None yet' },
-    { key: 'bracket', n: '02', title: 'Bracket', done: day.matches.length > 0, status: day.players.length < 2 ? 'Needs players' : !day.matches.length ? 'Not built' : started ? 'Under way' : 'Built · not started' },
+    { key: 'players', n: '01', title: 'Players', done: day.players.length > 0, status: day.players.length ? `${here} of ${day.players.length} here` : 'None yet' },
+    { key: 'bracket', n: '02', title: 'Bracket', done: day.matches.length > 0, status: day.players.length < 2 ? 'Needs players' : !day.matches.length ? 'Not built' : day.bracketHeld ? 'Built · waiting for the group photo' : started ? 'Under way' : 'Built · released' },
   ];
 
   return (
@@ -80,10 +82,19 @@ export function StoreSetupPage({ storeId }: { storeId: string }) {
       </nav>
 
       <Work store={store} />
-      <FinishPanel store={store} event={event} />
       <PublicBracketLink store={store} />
       {current === 'players' && <PlayersStep store={store} event={event} campaign={campaign} onNext={() => setStep('bracket')} />}
       {current === 'bracket' && <BracketStep store={store} event={event} onBack={() => setStep('players')} />}
+      {day.matches.length > 0 && (
+        // The desk's group photo before release (standee in the middle, players either side); HQ can open it, or add one.
+        <section className="setup-group-photo">
+          <h2>Group photo</h2>
+          <p className="hint">{day.bracketHeld ? 'The bracket goes out once the desk takes this photo and releases it on match day.' : day.releasedAt ? `Bracket released ${new Date(day.releasedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}${day.releasedBy ? ` by ${day.releasedBy}` : ''}.` : 'Released.'}</p>
+          <PhotoSlot store={store} label="Group photo" hint="Standee in the middle, players on both sides" photos={day.groupPhotos ?? []} update={(fn) => updateStore(store.id, (s) => fn((s.day.groupPhotos ??= [])))} />
+        </section>
+      )}
+      {/* At the end, and quiet: on the morning of an event the first big button must not be "Mark event finished". */}
+      <FinishPanel store={store} event={event} />
     </Shell>
   );
 }
@@ -177,7 +188,7 @@ function FinishPanel({ store, event }: { store: Store; event: TournamentEvent })
       </p>
       <div className="finish">
         {!fin.finished && (
-          <button className="btn accent" onClick={mark}>
+          <button className="btn ghost" onClick={mark}>
             Mark event finished
           </button>
         )}
@@ -271,7 +282,10 @@ function PlayersStep({ store, event, campaign, onNext }: { store: Store; event: 
 
       {players.length ? (
         <div className="setup-head">
-          <h2>{players.length} players</h2>
+          <h2>
+            {players.length} players
+            {Object.keys(day.checkIn).length > 0 && <span className="setup-here"> · {players.filter((p) => !!day.checkIn[p.id]).length} here</span>}
+          </h2>
           {!locked && (
             <button className="btn ghost" onClick={() => setImporting((v) => !v)}>
               {showImport ? 'Hide import' : 'Replace from a CSV / sheet'}

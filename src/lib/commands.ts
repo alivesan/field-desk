@@ -90,6 +90,7 @@ export function validateCommand(input: unknown): Command {
       if (!Array.isArray(c.players) || c.players.length < 2 || c.players.length > 256) throw new CommandError('invalid', 'players must be a list of 2–256');
       if (c.stations !== undefined) int('stations', 1, 64);
       if (c.toornament !== undefined) toornamentList(c.toornament, 0);
+      if (c.hold !== undefined && c.hold !== true) throw new CommandError('invalid', 'hold must be true');
       break;
     case 'bracket.label':
       toornamentList(c.toornament, 1);
@@ -104,7 +105,7 @@ export function validateCommand(input: unknown): Command {
       if (c.stations !== undefined) int('stations', 1, 64);
       if (c.pairs !== undefined && c.pairs !== null && !Array.isArray(c.pairs)) throw new CommandError('invalid', 'pairs must be a list');
       if (c.open !== undefined) int('open', 0, 128);
-      for (const k of ['checkedInOnly', 'shuffle']) if (c[k] !== undefined && c[k] !== true) throw new CommandError('invalid', `${k} must be true`);
+      for (const k of ['checkedInOnly', 'shuffle', 'hold']) if (c[k] !== undefined && c[k] !== true) throw new CommandError('invalid', `${k} must be true`);
       break;
     case 'bracket.close':
       if (c.matchId !== undefined) str('matchId');

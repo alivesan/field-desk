@@ -21,6 +21,7 @@ import { feederOf } from './day-ui.ts';
 import { finalResult } from './winnerInput.ts';
 import { sha256Hex } from './phone.ts';
 import { marketingText } from './marketing.ts';
+import { bracketOut } from './release.ts';
 
 export interface PublicMatch {
   id: string;
@@ -105,7 +106,8 @@ export function publicBracketView(store: Store, event: TournamentEvent, siblingN
     const p = id ? player.get(id) : undefined;
     return p ? { name: p.name, ign: p.ign || undefined, seed: p.seed } : { name: null, ign: undefined, seed: null };
   };
-  const matches: PublicMatch[] = [...day.matches]
+  // A held bracket (waiting for the group photo and Release) isn't out: players see "isn't out yet".
+  const matches: PublicMatch[] = (bracketOut(day) ? [...day.matches] : [])
     .sort((x, y) => x.round - y.round || x.index - y.index)
     .map((m) => {
       const [a, b] = [side(m.a), side(m.b)];
@@ -132,7 +134,7 @@ export function publicBracketView(store: Store, event: TournamentEvent, siblingN
         ...(live && m.station ? { station: m.station } : {}),
       };
     });
-  const champion = finalResult(day.matches)?.winner;
+  const champion = bracketOut(day) ? finalResult(day.matches)?.winner : undefined;
   const times = day.matches.flatMap((m) => [m.startedAt, m.endedAt]).filter((t): t is string => !!t);
   const mine = token && typeof me === 'string' && ME_KEY.test(me) ? day.players.find((p) => playerKey(token, p.id) === me) : undefined;
   return {
@@ -141,7 +143,7 @@ export function publicBracketView(store: Store, event: TournamentEvent, siblingN
     campaign: event.name,
     ...(event.games.length ? { game: event.games.join(' · ') } : {}),
     date: storeDate(store, event),
-    rounds: roundCount(day.matches),
+    rounds: bracketOut(day) ? roundCount(day.matches) : 0,
     matches,
     champion: (champion && player.get(champion)?.name) || null,
     updatedAt: times.sort().pop() ?? store.updatedAt ?? event.createdAt,
@@ -204,9 +206,13 @@ export function playerRoundShort(r: number, total: number, matches: PublicMatch[
 export function openingNote(matches: PublicMatch[], total: number): string {
   if (!hasOpening(matches, total)) return '';
   const first = matches.filter((m) => m.round === 0);
-  const playing = first.filter((m) => !m.bye).length;
+  const real = first.filter((m) => !m.bye);
+  const playing = real.length;
+  const people = real.reduce((n, m) => n + (m.a !== null ? 1 : 0) + (m.b !== null ? 1 : 0), 0);
+  const open = real.filter((m) => m.open).length; // slots held for late arrivals
   const byes = first.filter((m) => m.bye && (m.a !== null || m.b !== null)).length;
-  return `${playing * 2} players play for ${playing} place${playing === 1 ? '' : 's'} in the ${roundName(1, total)} · ${byes} go${byes === 1 ? 'es' : ''} straight through.`;
+  const who = `${people} player${people === 1 ? '' : 's'}${open ? ` and ${open} open slot${open === 1 ? '' : 's'}` : ''}`;
+  return `${who} play for ${playing} place${playing === 1 ? '' : 's'} in the ${roundName(1, total)} · ${byes} go${byes === 1 ? 'es' : ''} straight through.`;
 }
 
 export interface PathStep {

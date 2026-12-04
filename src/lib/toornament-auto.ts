@@ -143,7 +143,8 @@ export function planFor(bracket: StageBracket, store: Store, event: TournamentEv
   return loadTakes(store, event, kept) ? kept : plain;
 }
 
-export const loadCommand = (store: Store, plan: ImportPlan): Extract<Command, { type: 'bracket.load' }> => ({ type: 'bracket.load', base: dayVersion(store), players: plan.players, pairs: plan.pairs, ...(plan.nodes.length ? { toornament: plan.nodes } : {}) });
+// hold: a bracket from Toornament (by HQ or the 12:30 check) waits for the group photo and the desk's Release too.
+export const loadCommand = (store: Store, plan: ImportPlan): Extract<Command, { type: 'bracket.load' }> => ({ type: 'bracket.load', base: dayVersion(store), players: plan.players, pairs: plan.pairs, hold: true, ...(plan.nodes.length ? { toornament: plan.nodes } : {}) });
 
 /* ---------- HQ's line ---------- */
 

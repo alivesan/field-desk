@@ -32,6 +32,9 @@ import { CampaignClose } from '../components/CampaignClose.tsx';
 import '../styles/evidence.css';
 import '../styles/storesheet.css';
 
+/** Players on the list who are checked in (a check-in left behind by a removed player doesn't count). */
+const hereOf = (s: Store) => s.day.players.filter((p) => !!s.day.checkIn[p.id]).length;
+
 export function EventPage({ eventId }: { eventId: string }) {
   const event = useApp((s) => s.events[eventId]);
   const all = useApp((s) => s.stores);
@@ -137,7 +140,7 @@ export function EventPage({ eventId }: { eventId: string }) {
           <div>
             <span className="label">Match day</span>
             <div className="store-day">
-              {q ? (q.champion ? `Won by ${names[q.champion]}` : `${Object.keys(s.day.checkIn).length}/${s.day.players.length} here · ${q.live.length} live`) : s.day.players.length ? `${s.day.players.length} players · no bracket yet` : 'No players yet'}
+              {q ? (q.champion ? `Won by ${names[q.champion]}` : s.day.bracketHeld ? `${hereOf(s)} of ${s.day.players.length} here · bracket waiting for the group photo` : `${hereOf(s)} of ${s.day.players.length} here · ${q.live.length} live`) : s.day.players.length ? `${hereOf(s)} of ${s.day.players.length} here · no bracket yet` : 'No players yet'}
             </div>
             {walkIns.total > 0 && (
               <a className="os-badge" href={`#/store/${s.id}/players`} title="Walk-ins registered at the desk — to add to Toornament">

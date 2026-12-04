@@ -142,6 +142,12 @@ export function tournamentCommand(store: Store, cmd: Command, ctx: CommandContex
       throw invalid(`${(cmd as { type: string }).type} isn’t a tournament command`);
   }
   if (next === day) return store; // a command already in this view (only on a device; the server dedupes by command id)
+  // A new bracket asked to be held (the app always asks) waits for the group photo and the desk's Release; a reset drops the hold.
+  if ((cmd.type === 'bracket.build' || cmd.type === 'bracket.load') && next.matches.length && cmd.hold) next = { ...next, bracketHeld: true };
+  if (cmd.type === 'bracket.reset' && next.bracketHeld) {
+    next = { ...next };
+    delete next.bracketHeld;
+  }
   return { ...store, day: { ...next, version: version + 1 } };
 }
 
@@ -672,6 +678,7 @@ function setStations(day: MatchDay, count: number) {
 /* ---------- match.start ---------- */
 
 function start(day: MatchDay, matchId: string, station: number, ctx: CommandContext): MatchDay {
+  if (day.bracketHeld) throw conflict('The bracket isn’t out yet — take the group photo and release it on match day first.');
   const m = find(day, matchId);
   const L = label(day, m);
   if (m.status === 'live') throw conflict(`${L} is already being played on station ${m.station}.`);
