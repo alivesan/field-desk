@@ -131,7 +131,7 @@ test('public answers carry no player id, phone or in-game name — the check-in 
     const { me, ...rest } = JSON.parse(texts[2]);
     assert.deepEqual(rest, { ok: true, name: 'Asha R.', already: false });
     assert.match(me, /^[0-9a-f]{12}$/);
-    assert.deepEqual(Object.keys(JSON.parse(texts[0])).sort(), ['bracketPath', 'campaign', 'date', 'open', 'store']);
+    assert.deepEqual(Object.keys(JSON.parse(texts[0])).sort(), ['bracketOut', 'bracketPath', 'campaign', 'date', 'here', 'open', 'store', 'total']);
   } finally {
     await t.close();
   }

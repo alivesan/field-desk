@@ -17,12 +17,13 @@ export type Role = 'super' | 'admin';
 
 export type Command =
   // tournament (src/lib/tournament.ts)
-  | { type: 'bracket.load'; base: number; players: Player[]; pairs?: [string | null, string | null][] | null; stations?: number; toornament?: { round: number; index: number; id: string; label: string }[] } // toornament: the Toornament match at those positions of the bracket (src/lib/toornament.ts)
+  // hold: the new bracket waits for the group photo and the desk's Release (src/lib/release.ts); the app's own callers always ask for it.
+  | { type: 'bracket.load'; base: number; players: Player[]; pairs?: [string | null, string | null][] | null; stations?: number; hold?: true; toornament?: { round: number; index: number; id: string; label: string }[] } // toornament: the Toornament match at those positions of the bracket (src/lib/toornament.ts)
   | { type: 'bracket.label'; base: number; toornament: { round: number; index: number; id: string; label: string }[] } // HQ: sets only the Toornament match of existing matches — works with a bracket loaded before labels existed, and under way; nothing else changes
   | { type: 'bracket.reset'; base: number } // clears the bracket (matches) only — players and check-ins stay
   | { type: 'players.set'; base: number; players: Player[] } // replace the roster (0–256); clears an unstarted bracket
   | { type: 'players.seed'; base: number; order: string[] } // every player id, in seed order; clears an unstarted bracket
-  | { type: 'bracket.build'; base: number; stations?: number; pairs?: [string | null, string | null][] | null; checkedInOnly?: true; open?: number; shuffle?: true } // from the saved seeds; HQ's builder adds who's in, open slots, shuffle
+  | { type: 'bracket.build'; base: number; stations?: number; pairs?: [string | null, string | null][] | null; checkedInOnly?: true; open?: number; shuffle?: true; hold?: true } // from the saved seeds; HQ's builder adds who's in, open slots, shuffle
   | { type: 'bracket.close'; base: number; matchId?: string } // an open slot (or every one) becomes a bye
   // HQ: put a player into a first-round slot (null = empty it) while that match hasn't been played; `base` must be current.
   // swap: the player already sits in another first-round slot — the two slots trade occupants (an empty target is fine)

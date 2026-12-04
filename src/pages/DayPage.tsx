@@ -34,6 +34,8 @@ import { PlayerSheet } from '../components/PlayerSheet.tsx';
 import { CheckInQr } from '../components/CheckInQr.tsx';
 import { WinnersBanner } from '../components/WinnersBanner.tsx';
 import { finalResult } from '../lib/winnerInput.ts';
+import { PhotoSlot } from '../components/PhotoSlot.tsx';
+import { bracketTime, bracketWaiting, hasGroupPhoto, indiaTime, releaseBracket, releaseIsEarly } from '../lib/release.ts';
 import '../styles/day.css';
 import { shareOrigin, useLan } from '../lib/origin.ts';
 import '../styles/checkin.css';
@@ -181,7 +183,7 @@ export function DayPage({ storeId }: { storeId: string }) {
             <span>Playing now</span>
           </div>
           <div>
-            <strong>{q.ready.length}</strong>
+            <strong>{bracketWaiting(day) ? 0 : q.ready.length}</strong>
             <span>Ready to call</span>
           </div>
           <div>
@@ -212,6 +214,8 @@ export function DayPage({ storeId }: { storeId: string }) {
       </div>
 
       <WorkNotices day={day} work={work} local={local} offline={cmds.offline} onDismissLocal={(id) => setLocal((l) => l.filter((x) => x.id !== id))} />
+
+      {bracketWaiting(day) && <ReleaseCard store={store} event={event} editDay={editDay} hq={hq} />}
 
       {!day.players.length && hq ? (
         <section className="feed-wait">
@@ -244,7 +248,14 @@ export function DayPage({ storeId }: { storeId: string }) {
           )}
         </section>
       ) : tab === 'queue' ? (
-        <QueueView day={day} names={names} igns={igns} cmds={cmds} banner={banner} onCheckIn={checkInStaff} />
+        bracketWaiting(day) ? (
+          <section className="feed-wait">
+            <h2>Release the bracket to start.</h2>
+            <p className="deck">Matches can be called once the group photo is taken and the bracket is released (above). Check-in keeps working meanwhile.</p>
+          </section>
+        ) : (
+          <QueueView day={day} names={names} igns={igns} cmds={cmds} banner={banner} onCheckIn={checkInStaff} />
+        )
       ) : tab === 'seeding' && seeding ? (
         <SeedingView day={day} cmds={cmds} />
       ) : (
@@ -261,6 +272,58 @@ export function DayPage({ storeId }: { storeId: string }) {
         onDismiss={(pid) => setJoined((j) => j.filter((x) => x.pid !== pid))}
       />
     </Shell>
+  );
+}
+
+/**
+ * Before the bracket goes out: the group photo (standee in the middle, players on both sides), then Release — from the
+ * campaign's bracket time (12:30 unless set), earlier only on purpose. Until then players and the venue screen see
+ * "isn't out yet" and no match can be called. HQ may release without a photo when the desk can't take one.
+ */
+function ReleaseCard({ store, event, editDay, hq }: { store: Store; event: TournamentEvent; editDay: (fn: (d: MatchDay) => void) => void; hq: boolean }) {
+  const { name } = useSync();
+  const day = store.day;
+  const photo = hasGroupPhoto(day);
+  const time = bracketTime(event);
+  const release = async (withoutPhoto = false) => {
+    if (!photo && !withoutPhoto) return;
+    if (withoutPhoto && !(await askConfirm('Release the bracket without the group photo? Use this only when the desk can’t take one.', { ok: 'Release without photo' }))) return;
+    const now = new Date();
+    if (releaseIsEarly(event, now) && !(await askConfirm(`It’s ${indiaTime(now)} — the bracket is meant to go out from ${time}. Release it now anyway?`, { ok: 'Release now' }))) return;
+    editDay((d) => releaseBracket(d, now.toISOString(), name || (hq ? 'HQ' : 'the desk')));
+    success();
+    toast('Bracket released — players and the venue screen see it now');
+  };
+  return (
+    <section className="release" aria-labelledby="release-h">
+      <span className="label">Before the bracket goes out</span>
+      <h2 id="release-h">Group photo, then release</h2>
+      <p className="hint">
+        The bracket is ready, but players and the venue screen don’t see it yet. Gather everyone for one photo — the standee in the middle, players on both sides — then release it (from {time}).
+      </p>
+      <ol className="release-steps">
+        <li className={cx(photo && 'done')}>
+          <span className="release-n">{photo ? '✓' : '1'}</span>
+          <div className="release-body">
+            <PhotoSlot store={store} label="Group photo" hint="Standee in the middle, players on both sides" photos={day.groupPhotos ?? []} update={(fn) => editDay((d) => fn((d.groupPhotos ??= [])))} />
+          </div>
+        </li>
+        <li>
+          <span className="release-n">2</span>
+          <div className="release-body">
+            <button className="btn accent block" disabled={!photo} onClick={() => void release()}>
+              Release the bracket
+            </button>
+            {!photo && <p className="hint">Take the group photo first.</p>}
+            {hq && !photo && (
+              <button className="link" onClick={() => void release(true)}>
+                Release without a photo (HQ)
+              </button>
+            )}
+          </div>
+        </li>
+      </ol>
+    </section>
   );
 }
 
@@ -440,8 +503,9 @@ function CheckIn({
         </section>
       )}
       {!empty && <CheckInProgress here={here} total={day.players.length} />}
-      <OnSpotDesk day={day} cmds={cmds} hq={hq} startOpen={empty} onCheckIn={onCheckIn} />
+      {/* The venue setup (QR check-in, then the TV) comes first: it's the first thing the desk does on arrival. */}
       {!empty && <SelfCheckInPanel day={day} editDay={editDay} names={names} offline={offline} onUndo={onUndoSelf} />}
+      <OnSpotDesk day={day} cmds={cmds} hq={hq} startOpen={empty} onCheckIn={onCheckIn} />
       {!empty && (
         <>
       <div className="toolbar">
@@ -742,7 +806,9 @@ function SelfCheckInPanel({
   const open = !!sc?.open;
   useLan(); // re-render once the Wi-Fi address is known
   const url = sc ? checkInUrl(shareOrigin(), sc.token) : '';
-  const [copied, setCopied] = useState(false);
+  // The venue screen: the same token, a full-screen page for a TV or laptop (src/pages/CheckInScreenPage.tsx).
+  const screenUrl = sc ? `${shareOrigin().replace(/\/$/, '')}/s/${sc.token}` : '';
+  const [copied, setCopied] = useState<'' | 'link' | 'screen'>('');
   const noPhone = withoutPhone(day.players);
   const recent = recentSelfCheckIns(day).filter((r) => names[r.pid]);
 
@@ -750,30 +816,52 @@ function SelfCheckInPanel({
   const rotate = async () =>
     (await askConfirm('Make a new QR? The current QR and link stop working right away — printed copies and screenshots too. The venue board switches by itself.', { ok: 'New QR', danger: true })) &&
     editDay((d) => rotateSelfCheckIn(d));
-  const copy = async () => {
+  const copy = async (what: 'link' | 'screen') => {
+    const text = what === 'screen' ? screenUrl : url;
     try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(text);
+      setCopied(what);
+      setTimeout(() => setCopied(''), 2000);
     } catch {
-      notify(`Copy this check-in link: ${url}`);
+      notify(`Copy this ${what === 'screen' ? 'screen' : 'check-in'} link: ${text}`);
     }
+  };
+  // Send the screen link to whatever drives the TV (WhatsApp Web, email…): the phone's share sheet, else copy.
+  const share = async () => {
+    try {
+      if (navigator.share) return await navigator.share({ title: 'Check-in screen', text: 'Open this on the venue TV or laptop:', url: screenUrl });
+    } catch (e) {
+      if ((e as Error)?.name === 'AbortError') return; // the admin closed the share sheet
+    }
+    await copy('screen');
   };
 
   return (
     <section className="selfci" aria-labelledby="selfci-h">
       <div>
         <h2 id="selfci-h">
-          Player QR check-in
+          Venue screen & QR check-in
           <span className="selfci-state">
             <Chip tone={open ? 'ok' : 'muted'}>{open ? `Open${sc?.openedAt ? ` · since ${fmtTime(sc.openedAt)}` : ''}` : 'Off'}</Chip>
           </span>
         </h2>
-        <p className="hint">
-          {open
-            ? 'Players scan this QR — it’s on the venue board too — type the phone number HQ has for them, and appear here as checked in. Close it when check-in ends.'
-            : 'Let players check themselves in: they scan a QR at the venue and type their phone number. Each one shows up here as they arrive.'}
-        </p>
+        <p className="hint">Two steps when you reach the venue: players then scan the QR on the TV, type their number and show up here. After the bracket is released the TV shows it by itself.</p>
+        <ol className="selfci-steps">
+          <li className={cx(open && 'done')}>
+            <span className="selfci-n">{open ? '✓' : '1'}</span>
+            <span>
+              <b>Open QR check-in</b>
+              {open ? <small>Open — players can check themselves in.</small> : <small>Lets players check themselves in with their phone number.</small>}
+            </span>
+          </li>
+          <li className={cx(!open && 'later')}>
+            <span className="selfci-n">2</span>
+            <span>
+              <b>Put the screen on the TV</b>
+              <small>Send its link to the laptop or TV by the desk (WhatsApp, email…), or open it on this device if it’s the one on the TV.</small>
+            </span>
+          </li>
+        </ol>
         {noPhone > 0 && (
           <p className="hint warn">
             {noPhone === day.players.length
@@ -782,34 +870,58 @@ function SelfCheckInPanel({
           </p>
         )}
         {open && offline && <p className="hint warn">This device is offline — the QR starts working once your change reaches the server.</p>}
-        <div className="row selfci-actions">
-          <button className={cx('btn', open ? 'ghost' : 'accent')} onClick={toggle}>
-            {open ? 'Close QR check-in' : 'Open QR check-in'}
-          </button>
-          {sc && (
-            <button className="link" onClick={rotate}>
-              New QR
-            </button>
-          )}
-        </div>
-        {open && (
-          <div className="selfci-link">
-            <span>{url}</span>
-            <button className="link" onClick={copy}>
-              {copied ? 'Copied' : 'Copy link'}
+        {!open ? (
+          <div className="row selfci-actions">
+            <button className="btn accent" onClick={toggle}>
+              Open QR check-in
             </button>
           </div>
+        ) : (
+          <>
+            <div className="row selfci-actions">
+              <button className="btn accent" onClick={() => void share()}>
+                {copied === 'screen' ? 'Link copied' : 'Send screen link to the TV'}
+              </button>
+              <a className="btn ghost" href={screenUrl} target="_blank" rel="noreferrer">
+                Open it here ↗
+              </a>
+            </div>
+            <div className="selfci-link">
+              <span>{screenUrl.replace(/^https?:\/\//, '')}</span>
+              <button className="link" onClick={() => void copy('screen')}>
+                {copied === 'screen' ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <div className="row selfci-actions selfci-quiet">
+              <button className="link" onClick={toggle}>
+                Close QR check-in
+              </button>
+              <button className="link" onClick={rotate}>
+                New QR
+              </button>
+            </div>
+          </>
         )}
       </div>
       {open && (
-        <div className="selfci-qr">
-          <CheckInQr value={url} />
-          <span className="label">Scan to check in</span>
-        </div>
+        // No screen at the venue? The QR is here too — folded, so the player list stays close.
+        <details className="selfci-fold">
+          <summary>Show the QR on this phone</summary>
+          <div className="selfci-qr">
+            <CheckInQr value={url} />
+            <span className="label">Scan to check in</span>
+          </div>
+          <div className="selfci-link">
+            <span>{url}</span>
+            <button className="link" onClick={() => void copy('link')}>
+              {copied === 'link' ? 'Copied' : 'Copy link'}
+            </button>
+          </div>
+        </details>
       )}
       {recent.length > 0 && (
-        <div className="selfci-recent">
-          <h3 className="label">Recent QR check-ins</h3>
+        <details className="selfci-recent selfci-fold">
+          <summary>Recent QR check-ins · {recent.length}</summary>
           <ol>
             {recent.map((r) => (
               <li key={r.pid}>
@@ -823,7 +935,7 @@ function SelfCheckInPanel({
               </li>
             ))}
           </ol>
-        </div>
+        </details>
       )}
     </section>
   );
@@ -832,23 +944,25 @@ function SelfCheckInPanel({
 /** Toasts for QR check-ins that just arrived — any tab. */
 function JoinedNotices({ list, names, onUndo, onDismiss }: { list: SelfArrival[]; names: Record<string, string>; onUndo: (pid: string) => void; onDismiss: (pid: string) => void }) {
   if (!list.length) return null;
+  // One line, the newest arrival, so a rush of QR check-ins never covers the page; the others are in "Recent QR check-ins".
+  const j = list[list.length - 1];
+  const more = list.length - 1;
   return (
     <div className="joined" role="status" aria-live="polite">
-      {list.map((j) => (
-        <div key={j.pid} className="joined-item fd-enter">
-          <span>
-            <strong>{publicName(names[j.pid])}</strong> checked in by QR · {fmtTime(j.at)}
-          </span>
-          <span>
-            <button className="link" onClick={() => onUndo(j.pid)}>
-              Undo
-            </button>
-            <button className="link" aria-label="Dismiss" onClick={() => onDismiss(j.pid)}>
-              ×
-            </button>
-          </span>
-        </div>
-      ))}
+      <div key={j.pid} className="joined-item fd-enter">
+        <span>
+          <strong>{publicName(names[j.pid])}</strong> checked in by QR · {fmtTime(j.at)}
+          {more > 0 && <span className="joined-more"> · +{more} more</span>}
+        </span>
+        <span>
+          <button className="link" onClick={() => onUndo(j.pid)}>
+            Undo
+          </button>
+          <button className="link" aria-label="Dismiss" onClick={() => list.forEach((x) => onDismiss(x.pid))}>
+            ×
+          </button>
+        </span>
+      </div>
     </div>
   );
 }
@@ -999,8 +1113,15 @@ function QueueView({
       </section>
     );
 
-  // Pair the next ready matches with free stations so the admin sees exactly what to call.
-  const suggest = new Map(q.freeStations.map((s, i) => [s, q.ready[i]?.match]));
+  // Pair the next ready matches with free stations so the admin sees exactly what to call. Stations the current round
+  // can't use take next-round matches whose two players are both here — they wait on no result — marked "Early",
+  // so a station never stands idle while players wait.
+  const spare = Math.max(0, q.freeStations.length - q.ready.length);
+  const early = q.held.slice(0, spare);
+  const stillHeld = q.held.slice(spare);
+  const isEarly = new Set(early.map((x) => x.match.id));
+  const callable = [...q.ready, ...early];
+  const suggest = new Map(q.freeStations.map((s, i) => [s, callable[i]?.match]));
   // Every live match gets a card, even on a station above the current count or a doubled-up
   // station (older data) — otherwise its result/cancel controls would vanish (audit F14).
   const extra = [...new Set(q.live.map((m) => m.station ?? 0).filter((s) => s < 1 || s > day.stations))];
@@ -1070,7 +1191,9 @@ function QueueView({
                 </div>
                 {next ? (
                   <>
-                    <div className="label">Next up · {label(next)}</div>
+                    <div className="label">
+                      Next up · {isEarly.has(next.id) && <span className="early-tag">Early</span>} {label(next)}
+                    </div>
                     <div className="versus quiet">
                       <span>
                         {n(next.a)}
@@ -1099,25 +1222,28 @@ function QueueView({
 
       <section>
         <h2>Up next</h2>
-        {q.ready.length ? (
+        {callable.length ? (
           <ol className="qboxes">
-            {q.ready.map(({ match: m, since }, i) => (
-              <li key={m.id}>
-                {box(m, {
-                  kind: 'next',
-                  no: String(i + 1).padStart(2, '0'),
-                  tag: `Both here · ${minutesSince(since)} min`,
-                  actions: q.freeStations[0] ? (
-                    // Only the first is the strong button: the next one to call. The rest stay quiet so a hurried tap lands on the right match.
-                    <button className={cx('btn', i === 0 ? 'accent' : 'ghost')} onClick={() => call(m, q.freeStations[0])}>
-                      Call to station {q.freeStations[0]}
-                    </button>
-                  ) : (
-                    <span className="hint">Waiting for a free station</span>
-                  ),
-                })}
-              </li>
-            ))}
+            {callable.map(({ match: m, since }, i) => {
+              const st = q.freeStations[i] ?? q.freeStations[0];
+              return (
+                <li key={m.id}>
+                  {box(m, {
+                    kind: 'next',
+                    no: String(i + 1).padStart(2, '0'),
+                    tag: isEarly.has(m.id) ? 'Early · both here' : `Both here · ${minutesSince(since)} min`,
+                    actions: st ? (
+                      // Only the first is the strong button: the next one to call. The rest stay quiet so a hurried tap lands on the right match.
+                      <button className={cx('btn', i === 0 ? 'accent' : 'ghost')} onClick={() => call(m, st)}>
+                        Call to station {st}
+                      </button>
+                    ) : (
+                      <span className="hint">Waiting for a free station</span>
+                    ),
+                  })}
+                </li>
+              );
+            })}
           </ol>
         ) : (
           <p className="empty">
@@ -1128,17 +1254,17 @@ function QueueView({
                 : 'No match has both players here yet.'}
           </p>
         )}
-        {q.held.length > 0 && now && (
+        {stillHeld.length > 0 && now && (
           <div className="qheld">
             <span className="label">
-              Waiting for {roundLabel(now.round, total)} to finish · {plural(q.held.length, 'match', 'matches')} ready
+              Next round · {plural(stillHeld.length, 'match', 'matches')} ready
             </span>
             <ol className="qboxes">
-              {q.held.map(({ match: m }) => (
+              {stillHeld.map(({ match: m }) => (
                 <li key={m.id}>{box(m, { kind: 'held', tag: 'Both here' })}</li>
               ))}
             </ol>
-            <p className="hint">Rounds go one at a time. To start one of these early anyway, tap it on the Bracket tab.</p>
+            <p className="hint">These go to a station as soon as one is free that {roundLabel(now.round, total)} doesn’t need.</p>
           </div>
         )}
       </section>

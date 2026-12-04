@@ -1296,3 +1296,69 @@ fieldset.sheet-actions[disabled] {
 .qheld .hint {
   margin: 0;
 }
+
+/* ---------- before the bracket goes out: group photo, then Release (DayPage ReleaseCard) ---------- */
+.release {
+  margin: 0 0 24px;
+  padding: 18px 18px 20px;
+  border: 1px solid var(--warn);
+  border-left: 6px solid var(--warn);
+  background: color-mix(in srgb, var(--warn-soft) 55%, var(--paper));
+}
+.release > .label {
+  color: var(--warn);
+}
+.release h2 {
+  margin-top: 4px;
+  font-size: 28px;
+  line-height: 1.05;
+}
+.release .hint {
+  margin: 8px 0 0;
+}
+.release-steps {
+  display: grid;
+  gap: 14px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.release-steps > li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.release-n {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  font: 600 13px/1 var(--mono);
+}
+.release-steps > li.done .release-n {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--paper);
+}
+.release-body .btn.block {
+  min-height: 52px;
+}
+.release-body .link {
+  margin-top: 10px;
+  min-height: 40px;
+}
+
+/* Queue: a next-round match offered to a free station the current round can't use */
+.early-tag {
+  display: inline-block;
+  padding: 2px 5px;
+  background: var(--warn);
+  color: var(--paper);
+  font: 600 10px/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}

@@ -496,6 +496,10 @@ function validateDay(c: C, d: unknown, path: string) {
       c.str(d.winners.by, `${wp}.by`, 200);
     }
   }
+  if (d.bracketHeld !== undefined && d.bracketHeld !== true) c.bad(`${path}.bracketHeld`, 'must be true or left out');
+  if (d.groupPhotos !== undefined) validatePhotos(c, d.groupPhotos, `${path}.groupPhotos`);
+  c.optTime(d.releasedAt, `${path}.releasedAt`);
+  if (d.releasedBy !== undefined) c.str(d.releasedBy, `${path}.releasedBy`, 200);
   if (d.selfCheckIn !== undefined && c.obj(d.selfCheckIn, `${path}.selfCheckIn`)) {
     const q = d.selfCheckIn;
     if (typeof q.token !== 'string' || !CHECKIN_TOKEN.test(q.token)) c.bad(`${path}.selfCheckIn.token`, 'must be 16–64 letters, digits, _ or -');

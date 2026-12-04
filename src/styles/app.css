@@ -2537,3 +2537,14 @@ code {
 .qbox-actions .hint {
   margin: 0;
 }
+
+/* HQ: the group photo on the store page */
+.setup-group-photo {
+  margin: 24px 0;
+}
+.setup-group-photo h2 {
+  font-size: 24px;
+}
+.setup-group-photo .hint {
+  margin: 4px 0 10px;
+}

@@ -1,0 +1,272 @@
+/*
+ * The venue check-in screen (src/pages/CheckInScreenPage.tsx, /s/<token>): a TV or laptop by the desk.
+ * Dark, like the venue board, so it reads from across the room; the QR itself stays black on white.
+ * Tokens from base.css.
+ */
+
+.scr {
+  --scr-bg: #141311;
+  --scr-ink: #f3f0e8;
+  --scr-dim: rgba(243, 240, 232, 0.62);
+  --scr-rule: rgba(243, 240, 232, 0.16);
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--scr-bg);
+  color: var(--scr-ink);
+  display: grid;
+  padding: clamp(20px, 4vw, 64px);
+}
+.scr-plain {
+  place-items: center;
+  text-align: center;
+}
+.scr-plain h1 {
+  font-size: clamp(30px, 5vw, 56px);
+  line-height: 1.05;
+  color: var(--scr-ink);
+}
+.scr-plain p {
+  max-width: 34ch;
+  font-size: clamp(16px, 2vw, 22px);
+  color: var(--scr-dim);
+}
+.scr-wait {
+  font: italic 400 clamp(22px, 3vw, 34px) / 1.2 var(--serif);
+}
+
+.scr-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: clamp(24px, 5vw, 80px);
+  align-items: center;
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+.scr-kicker {
+  font: 500 clamp(12px, 1.2vw, 16px) / 1.3 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.scr-store {
+  margin-top: 0.3em;
+  font-size: clamp(44px, 7.5vw, 120px);
+  line-height: 0.95;
+  color: var(--scr-ink);
+  overflow-wrap: anywhere;
+}
+.scr-call {
+  margin: 0.6em 0 0;
+  font: 400 clamp(28px, 4vw, 64px) / 1.05 var(--serif);
+  font-style: italic;
+  color: var(--scr-ink);
+}
+.scr-note {
+  max-width: 30ch;
+  margin: 0.6em 0 0;
+  font-size: clamp(16px, 1.8vw, 24px);
+  line-height: 1.4;
+  color: var(--scr-dim);
+}
+.scr-steps {
+  display: grid;
+  gap: 0.7em;
+  margin: 1.4em 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: clamp(16px, 1.9vw, 28px);
+  line-height: 1.25;
+}
+.scr-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+}
+.scr-steps b {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  border: 1.5px solid var(--scr-ink);
+  border-radius: 50%;
+  font: 500 0.8em/1 var(--mono);
+}
+
+.scr-count {
+  margin-top: clamp(24px, 4vw, 56px);
+  padding-top: clamp(16px, 2vw, 28px);
+  border-top: 1px solid var(--scr-rule);
+}
+.scr-count-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+}
+.scr-here {
+  display: inline-block;
+  font: 400 clamp(56px, 8vw, 128px) / 0.9 var(--serif);
+  color: var(--scr-ink);
+}
+.scr-here.bump {
+  animation: scr-bump 700ms var(--ease-out, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+@keyframes scr-bump {
+  0% {
+    transform: scale(1);
+    color: var(--scr-ink);
+  }
+  30% {
+    transform: scale(1.18);
+    color: var(--accent);
+  }
+  100% {
+    transform: scale(1);
+    color: var(--scr-ink);
+  }
+}
+.scr-of {
+  font: 500 clamp(14px, 1.6vw, 22px) / 1.2 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--scr-dim);
+}
+.scr-bar {
+  height: 8px;
+  margin-top: 14px;
+  background: var(--scr-rule);
+  overflow: hidden;
+}
+.scr-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left center;
+  transition: transform 600ms ease;
+}
+.scr-sub {
+  margin: 12px 0 0;
+  font-size: clamp(14px, 1.4vw, 18px);
+  color: var(--scr-dim);
+}
+
+.scr-right {
+  display: grid;
+  place-items: center;
+}
+.scr-qr {
+  width: min(100%, 72vh);
+  margin: 0;
+  padding: clamp(14px, 2vw, 28px);
+  background: #fff;
+  color: #141311;
+  text-align: center;
+}
+.scr-qr .qr {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.scr-qr figcaption {
+  margin-top: 10px;
+  font: 500 clamp(11px, 1.1vw, 15px) / 1.3 var(--mono);
+  overflow-wrap: anywhere;
+}
+.scr-qr.off {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: transparent;
+  border: 2px dashed var(--scr-rule);
+  color: var(--scr-dim);
+  font: 500 clamp(20px, 3vw, 40px) / 1 var(--mono);
+  letter-spacing: 0.2em;
+}
+
+/* A portrait screen or a phone: the QR first, then the words. */
+@media (max-aspect-ratio: 1/1) {
+  .scr-grid {
+    grid-template-columns: 1fr;
+  }
+  .scr-right {
+    order: -1;
+  }
+  .scr-qr {
+    width: min(100%, 60vh);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scr-here.bump {
+    animation: none;
+  }
+  .scr-bar span {
+    transition: none;
+  }
+}
+
+/* The bracket on the venue screen (PublicBracketPage with `screen`): the room's view, bigger type. */
+.pb.pb-screen {
+  font-size: 18px;
+}
+.pb.pb-screen .pb-livenow li {
+  font-size: 17px;
+}
+.pb-hide {
+  display: none !important;
+}
+/* On the TV the round follows the day by itself: the tabs are a read-out, not buttons. */
+.pb.pb-screen .pb-tab {
+  pointer-events: none;
+}
+.pb.pb-screen .pb-round-nav {
+  display: none;
+}
+.pb.pb-screen.pb-flow {
+  padding-left: max(24px, calc((100% - 1400px) / 2));
+  padding-right: max(24px, calc((100% - 1400px) / 2));
+}
+.pb.pb-screen .pb-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+}
+.pb.pb-screen .pb-row {
+  font-size: 18px;
+}
+.pb.pb-screen .pb-round-title {
+  font-size: 34px;
+}
+
+/* The TV bracket: a QR in the corner so anyone in the room can follow on their phone. */
+.pb-followqr {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 10px;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  box-shadow: 0 8px 28px rgba(22, 21, 19, 0.18);
+}
+.pb-followqr .qr {
+  width: clamp(96px, 11vw, 150px);
+  height: auto;
+}
+.pb-followqr span {
+  display: grid;
+  gap: 4px;
+  max-width: 14ch;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--ink-2);
+}
+.pb-followqr b {
+  font: 400 20px/1.1 var(--serif);
+  color: var(--ink);
+}
+.pb.pb-screen {
+  padding-bottom: 200px; /* room for the corner QR */
+}

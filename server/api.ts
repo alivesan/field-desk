@@ -13,6 +13,7 @@ import { isPrintKind, PRINT_KINDS, printSpecOf, thisWeekKits } from '../src/lib/
 import { campaignStoreNames, storeShortName } from '../src/lib/names.ts';
 import { storeDate } from '../src/lib/recce.ts';
 import { playerKey, publicBracketOf, turnOnPublicBracket } from '../src/lib/publicBracket.ts';
+import { bracketOut } from '../src/lib/release.ts';
 import { newPlayerSalt, rekeyPlayers } from './player-ids.ts';
 import { openDatabase, photoIds } from './migrate.ts';
 import { acquireLock } from './lock.ts';
@@ -88,7 +89,8 @@ export { ADMIN_CODE };
  *   POST /api/v1/steam/otp        scope steam-otp:write       { accountUsername?, accountEmail?, code, receivedAt, requestId? }
  *
  * Public — no session, for players at the venue (server/public.ts has the limits):
- *   GET  /api/public/checkin/:token   { store, campaign, date, open, bracketPath? } — nothing about players; bracketPath ("/b/<token>") only while the store's public bracket is on
+ *   GET  /api/public/checkin/:token   { store, campaign, date, open, here, total, bracketOut, bracketPath? } — counts only, nothing about any player (the venue
+ *        check-in screen /s/<token> shows "14 of 21 here"); bracketPath ("/b/<token>") only while the store's public bracket is on
  *   POST /api/public/checkin/:token   { phone } -> { ok, name: "First L.", already }
  *   GET  /api/public/bracket/:token   a store's live bracket (store.publicBracket, switched on): { store, city, campaign, game?, date, rounds, matches: [{ id,
  *        round, index, no, a, aIgn?, aSeed, b, bIgn?, bSeed, winner: 'a'|'b'|null, status, bye, walkover?, score, station? }], champion, updatedAt } — names only
@@ -1442,11 +1444,16 @@ export function createApi(opts: ApiOptions) {
         }
         store = storeByToken(docs.stores, token) ?? store;
       }
+      const playerIds = new Set(store.day.players.map((p) => p.id));
       return send(res, 200, {
         store: store.name,
         campaign: event?.name ?? '',
         date: store.date || event?.date || '',
         open: store.day.selfCheckIn?.open === true,
+        // Counts for the venue check-in screen: how many of the list are here, and whether the bracket is out (the screen then shows it).
+        here: Object.keys(store.day.checkIn).filter((id) => playerIds.has(id)).length,
+        total: store.day.players.length,
+        bracketOut: bracketOut(store.day), // built and released (a held bracket waits for the group photo)
         ...(store.publicBracket?.on ? { bracketPath: `/b/${store.publicBracket.token}` } : {}),
       });
     }

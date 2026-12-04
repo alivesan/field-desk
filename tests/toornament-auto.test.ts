@@ -375,7 +375,9 @@ test('auto-check: a bracket an earlier Toornament load built, not started, may b
     assert.equal(second.day.version, (first.day.version ?? 0) + 1);
     assert.ok(second.day.players.some((p) => p.name === 'Meera Iyer'), 'SE7’s players');
 
-    // Now play: no replacing.
+    // A Toornament load waits for the group photo; the desk releases it, then play starts — and no replacing after that.
+    assert.equal(second.day.bracketHeld, true, 'held until the desk releases it');
+    assert.equal((await s.batch(s.hq, [{ k: 'stores', id: 's1', p: ['day', 'bracketHeld'], d: 1 }, { k: 'stores', id: 's1', p: ['day', 'releasedAt'], v: '2026-10-24T07:25:00.000Z' }])).status, 200);
     const m = second.day.matches.find((x) => !x.bye && x.a && x.b)!;
     assert.equal((await s.batch(s.hq, [{ k: 'stores', id: 's1', p: ['day', 'checkIn', m.a!], v: '2026-10-24T07:30:00.000Z' }, { k: 'stores', id: 's1', p: ['day', 'checkIn', m.b!], v: '2026-10-24T07:30:00.000Z' }])).status, 200);
     assert.equal((await s.cmd(s.hq, { type: 'match.start', base: 0, matchId: m.id, station: 1 })).status, 200);

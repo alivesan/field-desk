@@ -357,7 +357,7 @@
 .joined {
   position: fixed;
   right: 16px;
-  bottom: 16px;
+  top: calc(var(--mast-h, 52px) + 8px); /* at the top, so it never covers a button near the bottom of the phone */
   z-index: 40;
   display: grid;
   gap: 8px;
@@ -714,4 +714,98 @@ ul.roster .roster-row .pmain:focus-visible .pname {
   align-items: center;
   justify-content: center;
   white-space: nowrap;
+}
+
+/* Folded parts of the QR panel (the QR on this phone, recent QR check-ins): closed by default so the player list stays close. */
+.selfci-fold {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--rule);
+  padding-top: 0;
+}
+.selfci-fold > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font: 500 12px/1.2 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  cursor: pointer;
+  list-style: none;
+}
+.selfci-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.selfci-fold > summary::after {
+  content: '+';
+  margin-left: auto;
+  font: 400 18px/1 var(--mono);
+  color: var(--muted);
+}
+.selfci-fold[open] > summary::after {
+  content: '−';
+}
+.selfci-fold .selfci-qr {
+  width: min(240px, 100%);
+  margin: 4px auto 0;
+}
+.selfci-fold .selfci-link {
+  margin-bottom: 12px;
+}
+.selfci-actions .btn {
+  text-decoration: none;
+}
+.joined-more {
+  color: color-mix(in srgb, var(--paper) 70%, transparent);
+  font-weight: 400;
+}
+
+/* Venue setup: 1 open QR check-in, 2 put the screen on the TV */
+.selfci-steps {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.selfci-steps li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.selfci-steps b {
+  display: block;
+  font-weight: 600;
+}
+.selfci-steps small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+.selfci-steps li.later {
+  opacity: 0.55;
+}
+.selfci-n {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  font: 600 12px/1 var(--mono);
+}
+.selfci-steps li.done .selfci-n {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--paper);
+}
+.selfci-quiet {
+  margin-top: 8px;
+  gap: 18px;
+}
+.selfci-quiet .link {
+  min-height: 40px;
 }
