@@ -236,3 +236,37 @@
 .pb.pb-screen .pb-round-title {
   font-size: 34px;
 }
+
+/* The TV bracket: a QR in the corner so anyone in the room can follow on their phone. */
+.pb-followqr {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 10px;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  box-shadow: 0 8px 28px rgba(22, 21, 19, 0.18);
+}
+.pb-followqr .qr {
+  width: clamp(96px, 11vw, 150px);
+  height: auto;
+}
+.pb-followqr span {
+  display: grid;
+  gap: 4px;
+  max-width: 14ch;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--ink-2);
+}
+.pb-followqr b {
+  font: 400 20px/1.1 var(--serif);
+  color: var(--ink);
+}
+.pb.pb-screen {
+  padding-bottom: 200px; /* room for the corner QR */
+}

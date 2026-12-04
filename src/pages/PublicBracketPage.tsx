@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Confetti } from '../components/Confetti.tsx';
+import { CheckInQr } from '../components/CheckInQr.tsx';
 import { reducedMotion } from '../lib/day-fx.ts';
 import { roundInPlay, wireTone, type WireTone } from '../lib/day-ui.ts';
 import { agoText, feederMatch, followPath, matchLabel, ME_KEY, myPath, myState, openingNote, playerRoundName, playerRoundShort, readPublicBracket, upNextIds, type MyState, type PathStep, type PublicBracketView, type PublicInfo, type PublicMatch, type PublicMe } from '../lib/publicBracket.ts';
@@ -212,12 +213,12 @@ export function PublicBracketPage({ token, screen = false }: { token: string; sc
         </main>
       </div>
     );
-  return <PlayerPage view={view} fetchedAt={fetchedAt} stale={stale} onMe={setMe} screen={screen} />;
+  return <PlayerPage view={view} fetchedAt={fetchedAt} stale={stale} onMe={setMe} screen={screen} token={token} />;
 }
 
 /* ---------- the page ---------- */
 
-function PlayerPage({ view, fetchedAt, stale, onMe, screen }: { view: PublicBracketView; fetchedAt: number; stale: boolean; onMe: (key: string | null) => void; screen: boolean }) {
+function PlayerPage({ view, fetchedAt, stale, onMe, screen, token }: { view: PublicBracketView; fetchedAt: number; stale: boolean; onMe: (key: string | null) => void; screen: boolean; token: string }) {
   const { matches, rounds: total } = view;
   const wide = useMedia(WIDE);
   const [modePref, setModePref] = useState<Mode | null>(() => {
@@ -281,6 +282,16 @@ function PlayerPage({ view, fetchedAt, stale, onMe, screen }: { view: PublicBrac
   return (
     <div className={cx('pb', tree ? 'pb-treemode' : 'pb-flow', screen && 'pb-screen')}>
       <Head view={view} fetchedAt={fetchedAt} stale={stale} />
+      {screen && (
+        // On the venue TV: anyone in the room can scan this and follow the bracket on their own phone (names only, no sign-in).
+        <aside className="pb-followqr" aria-label="Follow on your phone">
+          <CheckInQr value={`${location.origin}/b/${token}`} title="Follow the bracket on your phone" />
+          <span>
+            <b>Follow on your phone</b>
+            Scan to see the bracket and who plays next
+          </span>
+        </aside>
+      )}
 
       {me && state && <MeCard me={me} state={state} path={path} matches={matches} total={total} onPick={toRound} onForget={() => onMe(null)} />}
 

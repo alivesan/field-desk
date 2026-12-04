@@ -503,8 +503,9 @@ function CheckIn({
         </section>
       )}
       {!empty && <CheckInProgress here={here} total={day.players.length} />}
-      <OnSpotDesk day={day} cmds={cmds} hq={hq} startOpen={empty} onCheckIn={onCheckIn} />
+      {/* The venue setup (QR check-in, then the TV) comes first: it's the first thing the desk does on arrival. */}
       {!empty && <SelfCheckInPanel day={day} editDay={editDay} names={names} offline={offline} onUndo={onUndoSelf} />}
+      <OnSpotDesk day={day} cmds={cmds} hq={hq} startOpen={empty} onCheckIn={onCheckIn} />
       {!empty && (
         <>
       <div className="toolbar">
@@ -825,21 +826,42 @@ function SelfCheckInPanel({
       notify(`Copy this ${what === 'screen' ? 'screen' : 'check-in'} link: ${text}`);
     }
   };
+  // Send the screen link to whatever drives the TV (WhatsApp Web, email…): the phone's share sheet, else copy.
+  const share = async () => {
+    try {
+      if (navigator.share) return await navigator.share({ title: 'Check-in screen', text: 'Open this on the venue TV or laptop:', url: screenUrl });
+    } catch (e) {
+      if ((e as Error)?.name === 'AbortError') return; // the admin closed the share sheet
+    }
+    await copy('screen');
+  };
 
   return (
     <section className="selfci" aria-labelledby="selfci-h">
       <div>
         <h2 id="selfci-h">
-          Player QR check-in
+          Venue screen & QR check-in
           <span className="selfci-state">
             <Chip tone={open ? 'ok' : 'muted'}>{open ? `Open${sc?.openedAt ? ` · since ${fmtTime(sc.openedAt)}` : ''}` : 'Off'}</Chip>
           </span>
         </h2>
-        <p className="hint">
-          {open
-            ? 'Put the check-in screen on a TV or laptop by the desk: players scan its QR, type their number and show up here. It turns into the live bracket by itself once the bracket is out.'
-            : 'Let players check themselves in: they scan a QR at the venue and type their phone number. Each one shows up here as they arrive.'}
-        </p>
+        <p className="hint">Two steps when you reach the venue: players then scan the QR on the TV, type their number and show up here. After the bracket is released the TV shows it by itself.</p>
+        <ol className="selfci-steps">
+          <li className={cx(open && 'done')}>
+            <span className="selfci-n">{open ? '✓' : '1'}</span>
+            <span>
+              <b>Open QR check-in</b>
+              {open ? <small>Open — players can check themselves in.</small> : <small>Lets players check themselves in with their phone number.</small>}
+            </span>
+          </li>
+          <li className={cx(!open && 'later')}>
+            <span className="selfci-n">2</span>
+            <span>
+              <b>Put the screen on the TV</b>
+              <small>Send its link to the laptop or TV by the desk (WhatsApp, email…), or open it on this device if it’s the one on the TV.</small>
+            </span>
+          </li>
+        </ol>
         {noPhone > 0 && (
           <p className="hint warn">
             {noPhone === day.players.length
@@ -848,26 +870,38 @@ function SelfCheckInPanel({
           </p>
         )}
         {open && offline && <p className="hint warn">This device is offline — the QR starts working once your change reaches the server.</p>}
-        {open && (
+        {!open ? (
           <div className="row selfci-actions">
-            <a className="btn accent" href={screenUrl} target="_blank" rel="noreferrer">
-              Open check-in screen ↗
-            </a>
-            <button className="btn ghost" onClick={() => void copy('screen')}>
-              {copied === 'screen' ? 'Copied' : 'Copy screen link'}
+            <button className="btn accent" onClick={toggle}>
+              Open QR check-in
             </button>
           </div>
+        ) : (
+          <>
+            <div className="row selfci-actions">
+              <button className="btn accent" onClick={() => void share()}>
+                {copied === 'screen' ? 'Link copied' : 'Send screen link to the TV'}
+              </button>
+              <a className="btn ghost" href={screenUrl} target="_blank" rel="noreferrer">
+                Open it here ↗
+              </a>
+            </div>
+            <div className="selfci-link">
+              <span>{screenUrl.replace(/^https?:\/\//, '')}</span>
+              <button className="link" onClick={() => void copy('screen')}>
+                {copied === 'screen' ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <div className="row selfci-actions selfci-quiet">
+              <button className="link" onClick={toggle}>
+                Close QR check-in
+              </button>
+              <button className="link" onClick={rotate}>
+                New QR
+              </button>
+            </div>
+          </>
         )}
-        <div className="row selfci-actions">
-          <button className={cx('btn', open ? 'ghost' : 'accent')} onClick={toggle}>
-            {open ? 'Close QR check-in' : 'Open QR check-in'}
-          </button>
-          {sc && (
-            <button className="link" onClick={rotate}>
-              New QR
-            </button>
-          )}
-        </div>
       </div>
       {open && (
         // No screen at the venue? The QR is here too — folded, so the player list stays close.

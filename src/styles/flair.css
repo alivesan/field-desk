@@ -88,9 +88,12 @@
   z-index: 60;
   left: 16px;
   right: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  /* At the top, under the header (and under a QR arrival notice): a message must never sit on the button the desk
+     taps next — Call, Put in, Collect winner details are all near the bottom of a phone. */
+  top: calc(var(--mast-h, 52px) + 62px);
+  bottom: auto;
   display: flex;
-  flex-direction: column; /* newest last, nearest the thumb */
+  flex-direction: column;
   align-items: center;
   gap: 8px;
   pointer-events: none;
@@ -171,7 +174,7 @@
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.98);
+    transform: translateY(-10px) scale(0.98);
   }
   to {
     opacity: 1;
@@ -181,14 +184,14 @@
 @keyframes toast-out {
   to {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(-6px);
   }
 }
 @media (min-width: 720px) {
   .toasts {
     left: auto;
     right: 20px;
-    top: 68px; /* under the 52px header */
+    top: 124px; /* under the header and a QR arrival notice */
     bottom: auto;
     align-items: flex-end;
   }
