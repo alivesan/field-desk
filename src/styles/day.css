@@ -643,7 +643,7 @@
 .bracket-scroll .bslot.open,
 .bracket-scroll .bslot.bye {
   color: var(--muted);
-  font-style: italic;
+  font-style: normal;
 }
 
 @media (max-width: 600px) {
@@ -758,7 +758,7 @@
   background: var(--paper-2);
 }
 .sheet-player strong {
-  font: 400 22px/1.1 var(--serif);
+  font: 700 22px/1.1 var(--display);
   overflow-wrap: anywhere;
 }
 .sheet-player.away {
@@ -775,7 +775,7 @@
 }
 .sheet-player.tbd strong {
   color: var(--muted);
-  font-style: italic;
+  font-style: normal;
 }
 .sheet-note,
 .sheet-error {
@@ -878,7 +878,7 @@ fieldset.sheet-actions[disabled] {
 }
 .sheet-why {
   margin: 0;
-  font: 400 19px/1.35 var(--serif);
+  font: 700 19px/1.35 var(--display);
   letter-spacing: -0.01em;
 }
 .sheet-missing {
@@ -931,7 +931,7 @@ fieldset.sheet-actions[disabled] {
 }
 .sheet-result dd {
   margin: 4px 0 0;
-  font: 400 22px/1.15 var(--serif);
+  font: 700 22px/1.15 var(--display);
 }
 .sheet-close {
   margin-top: 16px;
@@ -963,7 +963,7 @@ fieldset.sheet-actions[disabled] {
   background: color-mix(in srgb, var(--accent-soft) 45%, var(--paper));
 }
 .station .live-dot::before {
-  --pulse: var(--accent);
+  --pulse: var(--live);
   animation: fd-pulse 1.8s ease-out infinite;
 }
 .station .free-dot {
@@ -1053,7 +1053,7 @@ fieldset.sheet-actions[disabled] {
 .board .board-head .board-time {
   display: flex;
   align-items: baseline;
-  font: 400 clamp(52px, 8.5vw, 136px) / 0.88 var(--serif);
+  font: 700 clamp(52px, 8.5vw, 136px) / 0.88 var(--display);
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
 }
@@ -1273,7 +1273,7 @@ fieldset.sheet-actions[disabled] {
 }
 .openslot-tag {
   color: var(--accent);
-  font-style: italic;
+  font-style: normal;
 }
 .qheld {
   margin-top: 14px;

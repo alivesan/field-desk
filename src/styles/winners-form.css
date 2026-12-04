@@ -156,7 +156,7 @@
   width: 100%;
   padding: 10px 0 2px;
   border-top: 1px solid var(--ink);
-  font: 400 26px/1.1 var(--serif);
+  font: 700 26px/1.1 var(--display);
   letter-spacing: -0.015em;
 }
 .wf-person legend small {

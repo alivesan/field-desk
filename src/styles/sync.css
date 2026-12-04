@@ -79,7 +79,7 @@
 .syncs-empty {
   margin: 14px 0 2px;
   color: var(--muted);
-  font: italic 400 15px/1.4 var(--serif);
+  font: 700 15px/1.4 var(--display);
 }
 .syncs-group {
   margin-top: 14px;

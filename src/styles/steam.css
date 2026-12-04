@@ -19,7 +19,7 @@
 }
 .sb-head h2 {
   margin: 0;
-  font: 400 26px/1.1 var(--serif);
+  font: 700 26px/1.1 var(--display);
 }
 .sb-scroll {
   overflow-x: auto;
@@ -157,7 +157,7 @@
 .sa-label {
   display: block;
   margin-bottom: 4px;
-  font: 400 20px/1.2 var(--serif);
+  font: 700 20px/1.2 var(--display);
   overflow-wrap: anywhere;
 }
 .sa-notes {
@@ -403,7 +403,7 @@ button.sc-text:hover {
   min-width: 0;
 }
 .sa-pick-name strong {
-  font: 400 18px/1.2 var(--serif);
+  font: 700 18px/1.2 var(--display);
   overflow-wrap: anywhere;
 }
 .sa-pick-name small {

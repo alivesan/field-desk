@@ -182,8 +182,9 @@ export function PageHead({ kicker, title, deck, children }: { kicker?: ReactNode
   const route = useRoute().join('/'); // a new page (or another store/event) fades in again
   return (
     <div className="phead fd-enter" key={route}>
-      {kicker && <div className="kicker">{kicker}</div>}
       <h1>{title}</h1>
+      {/* What the page is about (campaign, kind of page) reads as a line under the title, not a label over it. */}
+      {kicker && <div className="kicker">{kicker}</div>}
       {deck && <p className="deck">{deck}</p>}
       {children}
     </div>

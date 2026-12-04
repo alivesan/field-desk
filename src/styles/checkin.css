@@ -46,7 +46,7 @@
   margin: 18px 0 0;
 }
 .ci-wait {
-  font: italic 400 24px/1.2 var(--serif);
+  font: 700 24px/1.2 var(--display);
   color: var(--muted);
 }
 .ci-field {
@@ -173,7 +173,7 @@
   align-items: baseline;
   flex-wrap: wrap;
   margin-top: 14px;
-  font: 400 13px/1.4 var(--mono);
+  font: 400 13px/1.4 var(--code);
   color: var(--ink-2);
   word-break: break-all;
 }
@@ -509,7 +509,7 @@ ul.roster .roster-row .pmain:focus-visible .pname {
 .sheet-title {
   margin: 4px 0 0;
   padding-right: 40px;
-  font: 400 36px/1.05 var(--serif);
+  font: 700 36px/1.05 var(--display);
   letter-spacing: -0.022em;
   overflow-wrap: anywhere;
 }
@@ -563,7 +563,7 @@ ul.roster .roster-row .pmain:focus-visible .pname {
   padding: 18px 16px;
   background: var(--paper-2);
   color: var(--muted);
-  font: italic 400 20px/1.2 var(--serif);
+  font: 700 20px/1.2 var(--display);
 }
 .sheet-buttons {
   display: flex;
@@ -630,7 +630,7 @@ ul.roster .roster-row .pmain:focus-visible .pname {
 }
 .cistrip-count {
   display: inline-block;
-  font: 400 clamp(30px, 8vw, 40px) / 1 var(--serif);
+  font: 700 clamp(30px, 8vw, 40px) / 1 var(--display);
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   transform-origin: left bottom;

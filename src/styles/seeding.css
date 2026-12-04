@@ -88,7 +88,7 @@
   gap: 0 8px;
 }
 .seeding-name strong {
-  font: 400 19px/1.15 var(--serif);
+  font: 700 19px/1.15 var(--display);
   overflow-wrap: anywhere;
 }
 .seeding-slot.locked .seeding-name strong {
@@ -232,7 +232,7 @@
   color: var(--muted);
 }
 .seeding-for {
-  font: 400 19px/1.15 var(--serif);
+  font: 700 19px/1.15 var(--display);
   text-align: right;
   overflow-wrap: anywhere;
 }

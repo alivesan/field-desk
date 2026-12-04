@@ -5,10 +5,11 @@
  */
 
 .scr {
-  --scr-bg: #141311;
-  --scr-ink: #f3f0e8;
-  --scr-dim: rgba(243, 240, 232, 0.62);
-  --scr-rule: rgba(243, 240, 232, 0.16);
+  --scr-bg: #0d0f14;
+  --scr-ink: #f2f3f7;
+  --scr-dim: #a3a9b6; /* 8:1 on the graphite */
+  --scr-rule: rgba(242, 243, 247, 0.14);
+  --accent: #9d84ff; /* the violet, lifted for a dark ground: 6.5:1 */
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--scr-bg);
@@ -31,7 +32,7 @@
   color: var(--scr-dim);
 }
 .scr-wait {
-  font: italic 400 clamp(22px, 3vw, 34px) / 1.2 var(--serif);
+  font: 700 clamp(22px, 3vw, 34px) / 1.2 var(--display);
 }
 
 .scr-grid {
@@ -58,8 +59,8 @@
 }
 .scr-call {
   margin: 0.6em 0 0;
-  font: 400 clamp(28px, 4vw, 64px) / 1.05 var(--serif);
-  font-style: italic;
+  font: 700 clamp(28px, 4vw, 64px) / 1.05 var(--display);
+  font-style: normal;
   color: var(--scr-ink);
 }
 .scr-note {
@@ -106,7 +107,7 @@
 }
 .scr-here {
   display: inline-block;
-  font: 400 clamp(56px, 8vw, 128px) / 0.9 var(--serif);
+  font: 700 clamp(56px, 8vw, 128px) / 0.9 var(--display);
   color: var(--scr-ink);
 }
 .scr-here.bump {
@@ -264,9 +265,66 @@
   color: var(--ink-2);
 }
 .pb-followqr b {
-  font: 400 20px/1.1 var(--serif);
+  font: 700 20px/1.1 var(--display);
   color: var(--ink);
 }
 .pb.pb-screen {
   padding-bottom: 200px; /* room for the corner QR */
+}
+
+
+/* The bracket on the TV (PublicBracketPage with `screen`): the same broadcast system, dark. Token overrides only —
+   every card, tag and row below follows them. */
+.pb.pb-screen {
+  --paper: #0d0f14;
+  --paper-2: #161a22;
+  --paper-3: #222734;
+  --card: #161a22;
+  --ink: #f2f3f7;
+  --ink-2: #cdd1da;
+  --muted: #a3a9b6;
+  --rule: rgba(242, 243, 247, 0.14);
+  --accent: #9d84ff;
+  --accent-2: #b3a0ff;
+  --accent-soft: rgba(157, 132, 255, 0.16);
+  --ok: #5fd49a;
+  --ok-soft: rgba(95, 212, 154, 0.14);
+  --warn: #f0b25a;
+  --warn-soft: rgba(240, 178, 90, 0.14);
+  --live: #ff5a5f;
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: dark;
+}
+.pb.pb-screen .pb-followqr {
+  background: #fff;
+  color: #0d0f14;
+  border-color: transparent;
+}
+.pb.pb-screen .pb-followqr span {
+  color: #353a45;
+}
+.pb.pb-screen .pb-followqr b {
+  color: #0e1015;
+}
+
+/* On the TV the follow QR lives in the header's free corner, never over a match card. */
+.pb.pb-screen {
+  position: relative;
+  padding-bottom: 32px;
+}
+.pb.pb-screen .pb-head {
+  padding-right: 300px;
+  min-height: 118px;
+}
+.pb.pb-screen .pb-followqr {
+  position: absolute;
+  top: 12px;
+  right: max(16px, calc((100% - 1400px) / 2));
+  bottom: auto;
+  padding: 8px 12px 8px 8px;
+  box-shadow: none;
+}
+.pb.pb-screen .pb-followqr .qr {
+  width: 92px;
 }

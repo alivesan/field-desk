@@ -12,7 +12,7 @@
   border-left-color: var(--warn);
 }
 .bb-summary strong {
-  font: 400 32px/1.1 var(--serif);
+  font: 700 32px/1.1 var(--display);
   letter-spacing: -0.015em;
 }
 .bb-summary span {
@@ -70,7 +70,7 @@
 }
 .bb-open {
   color: var(--accent);
-  font-style: italic;
+  font-style: normal;
 }
 .bb-bye {
   color: var(--muted);

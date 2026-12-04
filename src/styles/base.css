@@ -1,27 +1,43 @@
-/* Tokens + primitives. Also inlined into exported reports, so keep it self-contained. */
+/*
+ * Tokens + primitives. Also inlined into exported reports, so keep it self-contained.
+ *
+ * The world: esports broadcast graphics, kept minimal — a cool light ground for phones under shop lights,
+ * near-black type in one sans (Geist) used bold for names and headings, one electric violet for actions and
+ * "now", red only for the LIVE dot, slanted broadcast tags, tabular numbers. The venue TV runs the same
+ * system dark (screen.css). Every text colour here is at least 4.5:1 on --paper, --paper-2 and white.
+ */
 
 :root {
-  --paper: #f3f0e8;
-  --paper-2: #ebe7dd;
-  --paper-3: #e1dccf;
-  --ink: #161513;
-  --ink-2: #3a3833;
-  --muted: #66615a; /* 5.4:1 on --paper, 5.0:1 on --paper-2 (WCAG AA for small text) */
-  --rule: rgba(22, 21, 19, 0.15);
-  --accent: #b42f19; /* 5.5:1 on --paper, 5.1:1 on --paper-2; paper text on it 5.5:1 */
-  --accent-soft: rgba(200, 54, 29, 0.1);
-  --ok: #2e6b3f;
-  --ok-soft: rgba(46, 107, 63, 0.12);
-  --warn: #a35f14;
-  --warn-soft: rgba(163, 95, 20, 0.12);
+  --paper: #f4f5f8;
+  --paper-2: #ebedf2;
+  --paper-3: #dfe2e9;
+  --card: #ffffff;
+  --ink: #0e1015;
+  --ink-2: #353a45;
+  --muted: #5b616d; /* 5.7:1 on --paper, 5.3:1 on --paper-2 */
+  --rule: rgba(14, 16, 21, 0.12);
+  --accent: #5531d9; /* electric violet: 6.8:1 on --paper; white on it 7.4:1 */
+  --accent-2: #4423b8; /* pressed / hover */
+  --accent-soft: rgba(85, 49, 217, 0.1);
+  --live: #c21f26; /* the LIVE dot only */
+  --ok: #176b41;
+  --ok-soft: rgba(23, 107, 65, 0.12);
+  --warn: #8a4d00;
+  --warn-soft: rgba(138, 77, 0, 0.12);
+  --slant: 7px; /* the broadcast tag's lean, in px */
 
   /* page column: reading width for text-heavy pages, desktop width for HQ's lists and boards */
   --page-read: 880px;
   --page-desk: 1240px;
 
-  --serif: 'Newsreader', 'Iowan Old Style', Georgia, serif;
   --sans: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mono: 'Geist Mono', ui-monospace, Menlo, Consolas, monospace;
+  --display: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif; /* headings and names, set bold */
+  --serif: var(--display); /* old name, kept so nothing falls back to a browser serif */
+  /* Labels, match numbers, seeds and times use the sans with tabular digits (body sets tabular-nums): a
+     monospace on every label was costume. --code keeps a real monospace for links and codes, where
+     character-for-character reading matters. */
+  --mono: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --code: 'Geist Mono', ui-monospace, Menlo, Consolas, monospace;
 
   color-scheme: light;
 }
@@ -41,20 +57,26 @@ body {
   background: var(--paper);
   color: var(--ink);
   font: 400 15px/1.55 var(--sans);
-  letter-spacing: -0.005em;
+  letter-spacing: -0.006em;
+  font-variant-numeric: tabular-nums; /* scores, seeds, counts and times line up */
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  caret-color: var(--accent);
+}
+::selection {
+  background: var(--accent-soft);
+  color: var(--ink);
 }
 
 h1,
 h2,
 h3 {
-  font-family: var(--serif);
-  font-weight: 400;
-  font-optical-sizing: auto;
-  letter-spacing: -0.022em;
-  line-height: 1.02;
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
   margin: 0;
+  text-wrap: balance;
 }
 
 /*
@@ -85,8 +107,8 @@ img {
 
 .label,
 dt {
-  font: 500 10.5px/1.3 var(--mono);
-  letter-spacing: 0.09em;
+  font: 600 11px/1.3 var(--sans);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -120,10 +142,11 @@ dt {
   min-height: 42px;
   padding: 0 16px;
   border: 1px solid var(--ink);
-  border-radius: 0;
+  border-radius: 2px;
   background: var(--ink);
-  color: var(--paper);
-  font: 500 14px/1 var(--sans);
+  color: #fff;
+  font: 600 14px/1 var(--sans);
+  letter-spacing: -0.005em;
   text-decoration: none;
   cursor: pointer;
   transition:
@@ -158,7 +181,8 @@ dt {
   border-color: var(--accent);
 }
 .btn.accent:hover {
-  background: #a92c16;
+  background: var(--accent-2);
+  border-color: var(--accent-2);
 }
 .btn.block {
   width: 100%;
@@ -227,16 +251,19 @@ label.field textarea:disabled {
   color: var(--accent);
 }
 
+/* The broadcast tag: a short slanted plate (LIVE, UP NEXT, STN 3, OPEN). The lean is a clip on the plate's
+   own box, so the text stays upright and selectable. */
 .chip {
   display: inline-flex;
   align-items: center;
   height: 22px;
-  padding: 0 8px;
-  font: 500 10.5px/1 var(--mono);
+  padding: 0 calc(8px + var(--slant) / 2);
+  font: 700 10.5px/1 var(--sans);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  border: 1px solid var(--rule);
+  background: var(--paper-3);
   color: var(--ink-2);
+  clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
   white-space: nowrap;
 }
 .chip.ok {

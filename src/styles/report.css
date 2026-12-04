@@ -92,7 +92,7 @@
   border-bottom: 1px solid var(--rule);
 }
 .rp-verdict-word {
-  font: italic 300 26px/1.05 var(--serif);
+  font: 700 26px/1.05 var(--display);
 }
 .rp-verdict.ready .rp-verdict-word {
   color: var(--ok);
@@ -118,7 +118,7 @@
   padding-left: 8px;
 }
 .rp-stats strong {
-  font: 400 20px/1 var(--serif);
+  font: 700 20px/1 var(--display);
 }
 .rp-stats strong small {
   font-size: 0.55em;
@@ -312,7 +312,7 @@
 
 .rp-notes p {
   margin: 0;
-  font: italic 400 17px/1.4 var(--serif);
+  font: 700 17px/1.4 var(--display);
   white-space: pre-line;
 }
 .rp-notes cite {

@@ -49,7 +49,7 @@
   min-width: 0;
 }
 .pf-label {
-  font: 400 30px/1.05 var(--serif);
+  font: 700 30px/1.05 var(--display);
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
@@ -392,7 +392,7 @@
   border-bottom: 1px solid var(--ink);
 }
 .pi-tab-head h3 {
-  font: 400 24px/1.2 var(--serif);
+  font: 700 24px/1.2 var(--display);
   letter-spacing: -0.015em;
 }
 .pi-use {
@@ -432,7 +432,7 @@
 .pi-label {
   flex: 0 1 auto;
   min-width: 0;
-  font: 400 18px/1.25 var(--serif);
+  font: 700 18px/1.25 var(--display);
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
@@ -523,7 +523,7 @@
   border-bottom: 1px solid var(--ink);
 }
 .pi-kits-head h3 {
-  font: 400 24px/1.2 var(--serif);
+  font: 700 24px/1.2 var(--display);
   letter-spacing: -0.015em;
 }
 .pi-kit-list {
@@ -544,7 +544,7 @@
 }
 .pi-kit-who b {
   display: block;
-  font: 400 18px/1.25 var(--serif);
+  font: 700 18px/1.25 var(--display);
   overflow-wrap: anywhere;
 }
 .pi-dots {
@@ -627,7 +627,7 @@
   border-bottom: 1px solid var(--rule);
 }
 .ps-label {
-  font: 400 17px/1.2 var(--serif);
+  font: 700 17px/1.2 var(--display);
 }
 .ps-field input {
   width: 100%;

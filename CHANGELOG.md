@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Redesign: esports-broadcast look, minimal and clean** (see DESIGN.md, PRODUCT.md). Replaces the cream paper, serif headings and red accent across every screen, with no change to how anything works.
+  - Cool light ground for phones under shop lights; near-black text in one sans (Geist), bold for names and headings; one electric violet (`#5531d9`) for actions, "now" and the player's own card; red only for the LIVE dot; green for wins, amber for up next.
+  - Broadcast plates: slanted tags (LIVE, OPEN, UP NEXT) and station names as dark slanted plates that turn violet when live. Tabular numbers everywhere.
+  - Page titles are bold and tighter; the campaign / page line sits under the title instead of above it. Labels are sans, not monospace; Geist Mono stays for links and codes.
+  - The venue TV (check-in screen and bracket) runs the same system dark; the Follow-on-your-phone QR moved into the header corner so it never covers a match.
+  - Small layout fixes found on the way: the campaign page's "stores finished · Close campaign" row gets its own space; no doubled rule above the admin's store cards.
+  - Accessibility scan: player, check-in and TV pages report no violations; every text colour is ≥4.5:1.
+
 - **Readable in a bright store (accessibility scan).** Grey labels (`--muted`) go from 4.2:1 to 5.4:1 contrast and the red (`--accent`) from 4.3:1 to 5.1:1 on cards, meeting WCAG AA for small text everywhere they're used; the look is unchanged. The player page and the venue screen get a main landmark. The accessibility scan of the player, check-in and venue screen pages now reports no violations.
 
 - **Event-day changes from a full simulation (HQ and admin side by side, 20 players).**

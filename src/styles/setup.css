@@ -38,7 +38,7 @@
   color: var(--accent);
 }
 .setup-title {
-  font: 400 24px/1.1 var(--serif);
+  font: 700 24px/1.1 var(--display);
 }
 .setup-step small {
   grid-column: 2;
@@ -119,7 +119,7 @@
   color: var(--muted);
 }
 .sr-name {
-  font: 400 19px/1.2 var(--serif);
+  font: 700 19px/1.2 var(--display);
   min-width: 0;
 }
 .sr-name .ign {
@@ -211,7 +211,7 @@
 }
 .setup-preview em {
   color: var(--muted);
-  font-style: italic;
+  font-style: normal;
   padding: 0 4px;
 }
 

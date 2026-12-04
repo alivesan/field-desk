@@ -855,9 +855,8 @@ function Head({ view, fetchedAt, stale }: { view: PublicBracketView; fetchedAt: 
   return (
     <header className="pb-head">
       <div className="pb-title">
-        {kicker && <div className="pb-kicker">{kicker}</div>}
         <h1>{view.store}</h1>
-        {view.city && <span className="label">{view.city}</span>}
+        {kicker && <div className="pb-kicker">{[kicker, view.city].filter(Boolean).join(' · ')}</div>}
       </div>
       <div className="pb-status">
         <span className={cx('pb-live', crowned && 'over')}>

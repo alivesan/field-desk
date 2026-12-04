@@ -178,7 +178,7 @@
 }
 .wn-name {
   margin-top: 8px;
-  font: 400 26px/1.15 var(--serif);
+  font: 700 26px/1.15 var(--display);
 }
 .wn-name.list {
   color: var(--ink-2);
@@ -344,7 +344,7 @@
   opacity: 0.7;
 }
 .wn-rank {
-  font: 400 38px/0.8 var(--serif);
+  font: 700 38px/0.8 var(--display);
   letter-spacing: -0.03em;
   color: var(--muted);
 }
@@ -446,7 +446,7 @@
   content: '−';
 }
 .rw-title {
-  font: 400 26px/1.1 var(--serif);
+  font: 700 26px/1.1 var(--display);
   letter-spacing: -0.015em;
 }
 .rw-list {
@@ -476,7 +476,7 @@
 }
 .rw-rank {
   grid-row: span 2;
-  font: 400 40px/0.9 var(--serif);
+  font: 700 40px/0.9 var(--display);
   color: var(--accent);
 }
 .rw-card:nth-child(n + 4) .rw-rank {

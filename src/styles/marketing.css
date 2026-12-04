@@ -152,7 +152,7 @@ a.mk-pick {
 }
 .mk-block-head h4 {
   margin: 0 auto 0 0;
-  font: 400 22px/1.1 var(--serif);
+  font: 700 22px/1.1 var(--display);
   letter-spacing: -0.015em;
 }
 .mk-block-head h4 b {
@@ -209,7 +209,7 @@ a.mk-pick {
 }
 .mk-store-head h5 {
   margin: 0;
-  font: 400 22px/1.1 var(--serif);
+  font: 700 22px/1.1 var(--display);
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
 }

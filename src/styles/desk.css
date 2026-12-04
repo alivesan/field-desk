@@ -50,7 +50,7 @@ button.today-tile:focus-visible {
   outline-offset: -2px;
 }
 .today-n {
-  font: 400 44px/0.95 var(--serif);
+  font: 700 44px/0.95 var(--display);
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   display: flex;
@@ -61,7 +61,7 @@ button.today-tile:focus-visible {
   color: var(--muted);
 }
 .today-date {
-  font: 400 30px/1 var(--serif);
+  font: 700 30px/1 var(--display);
   letter-spacing: -0.02em;
 }
 .today-when {
@@ -177,7 +177,7 @@ button.today-tile:focus-visible {
   margin: 0;
   padding: 18px 20px;
   background: var(--paper-2);
-  font: italic 400 20px/1.2 var(--serif);
+  font: 700 20px/1.2 var(--display);
   color: var(--muted);
 }
 
@@ -216,7 +216,7 @@ button.today-tile:focus-visible {
 }
 .hs-name {
   margin: 0;
-  font: 400 21px/1.1 var(--serif);
+  font: 700 21px/1.1 var(--display);
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
@@ -963,7 +963,7 @@ button.today-tile:focus-visible {
 }
 .empty-title {
   margin: 0;
-  font: italic 400 28px/1.08 var(--serif);
+  font: 700 28px/1.08 var(--display);
   letter-spacing: -0.015em;
   color: var(--ink-2);
 }
