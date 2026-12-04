@@ -151,6 +151,7 @@ export function CheckInPage({ token }: { token: string }) {
     return (
       <div className="ci">
         <main className="ci-inner" aria-busy="true">
+          <h1>Check in.</h1>
           {head}
           <p className="ci-wait">Loading…</p>
         </main>

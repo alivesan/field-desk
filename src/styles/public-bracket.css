@@ -338,8 +338,18 @@
   background: transparent;
 }
 .pb-card.bye {
-  opacity: 0.5;
+  /* quiet, but its words stay readable (fading the card took them under 3:1) */
+  background: transparent;
+  border-style: dashed;
+  border-left-style: solid;
   border-left-color: var(--rule);
+}
+.pb-card.bye .pb-slot:not(.empty) {
+  color: var(--ink-2);
+}
+.pb-card.bye .pb-tag,
+.pb-card.bye .pb-no {
+  color: var(--muted);
 }
 .pb-scroll.following .pb-card:not(.onpath) {
   opacity: 0.36;

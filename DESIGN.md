@@ -29,6 +29,7 @@ Contrast: every text colour is ≥4.5:1 on `--paper`, `--paper-2` and `--card` i
 - `:root` holds **light**, because exported reports and printing inline `base.css` and need a light page. `:root[data-theme='dark']` overrides.
 - `index.html` sets `data-theme` before paint from `localStorage['fd.theme']` (`'light'` or anything else → dark), and the meta `theme-color`.
 - The switch is `ThemeToggle` in `src/components/ui.tsx` (sun/moon button in the staff top bar). Player pages follow the saved choice, default dark.
+- The venue TV's views: Rounds, Full bracket, Split bracket (two halves meeting at the final — the broadcast layout). The Follow-on-your-phone QR is part of the TV header (right end, after a rule), on a small white tile for its quiet zone; never a floating card.
 - Always dark, whatever the device choice: the venue TV (`.scr`, `.pb.pb-screen` in `screen.css`) and the venue board (`.board` in `app.css`), by token overrides only.
 
 ## Type

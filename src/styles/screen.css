@@ -238,41 +238,6 @@
   font-size: 34px;
 }
 
-/* The TV bracket: a QR in the corner so anyone in the room can follow on their phone. */
-.pb-followqr {
-  position: fixed;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: max(16px, env(safe-area-inset-bottom));
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px 10px 10px;
-  background: var(--paper);
-  border: 1px solid var(--ink);
-  box-shadow: 0 8px 28px rgba(14, 16, 21, 0.18);
-}
-.pb-followqr .qr {
-  width: clamp(96px, 11vw, 150px);
-  height: auto;
-}
-.pb-followqr span {
-  display: grid;
-  gap: 4px;
-  max-width: 14ch;
-  font-size: 14px;
-  line-height: 1.3;
-  color: var(--ink-2);
-}
-.pb-followqr b {
-  font: 700 20px/1.1 var(--display);
-  color: var(--ink);
-}
-.pb.pb-screen {
-  padding-bottom: 200px; /* room for the corner QR */
-}
-
-
 /* The bracket on the TV (PublicBracketPage with `screen`): the same broadcast system, dark. Token overrides only —
    every card, tag and row below follows them. */
 .pb.pb-screen {
@@ -300,44 +265,54 @@
   color: var(--ink);
   color-scheme: dark;
 }
-.pb.pb-screen .pb-followqr {
-  background: #fff;
-  color: #18191b;
-  border-color: transparent;
-}
-.pb.pb-screen .pb-followqr span {
-  color: #353a45;
-}
-.pb.pb-screen .pb-followqr b {
-  color: #0e1015;
-}
-
-/* On the TV the follow QR lives in the header's free corner, never over a match card. */
+/* Follow on your phone: part of the TV header, at its right end — words, then the QR on a small white tile
+   (the white is the QR's quiet zone, so phones can read it). */
 .pb.pb-screen {
   position: relative;
   padding-bottom: 32px;
 }
 .pb.pb-screen .pb-head {
-  padding-right: 300px;
-  min-height: 118px;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 32px;
 }
-.pb.pb-screen .pb-followqr {
-  position: absolute;
-  top: 12px;
-  right: max(16px, calc((100% - 1400px) / 2));
-  bottom: auto;
-  padding: 8px 12px 8px 8px;
-  box-shadow: none;
+.pb.pb-screen .pb-title {
+  flex: 1;
 }
-.pb.pb-screen .pb-followqr .qr {
-  width: 92px;
+.pb.pb-screen .pb-status {
+  align-self: flex-end;
+  padding-bottom: 4px;
+}
+.pb-followqr {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-left: 28px;
+  border-left: 1px solid var(--rule);
+}
+.pb-followqr span {
+  display: grid;
+  gap: 4px;
+  text-align: right;
+  font: 500 14px/1.3 var(--sans);
+  color: var(--muted);
+}
+.pb-followqr b {
+  font: 700 18px/1.1 var(--display);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.pb-followqr .qr {
+  flex: none;
+  width: 96px;
+  height: auto;
+  padding: 5px;
+  background: #fff;
+  border-radius: 2px;
 }
 
-/* Full bracket on the TV: the chart gets the whole width; the QR keeps to the same edge so it clears the header. */
+/* Full and split bracket on the TV: the chart gets the whole width. */
 .pb.pb-screen.pb-treemode {
   padding-left: 24px;
   padding-right: 24px;
-}
-.pb.pb-screen.pb-treemode .pb-followqr {
-  right: 24px;
 }

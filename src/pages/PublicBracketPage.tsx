@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Confetti } from '../components/Confetti.tsx';
 import { CheckInQr } from '../components/CheckInQr.tsx';
 import { reducedMotion } from '../lib/day-fx.ts';
@@ -24,7 +24,7 @@ import '../styles/public-bracket.css';
  */
 
 type Load = { kind: 'loading' } | { kind: 'ready'; view: PublicBracketView } | { kind: 'gone' } | { kind: 'offline' };
-type Mode = 'rounds' | 'tree';
+type Mode = 'rounds' | 'tree' | 'split'; // 'split' (two halves meeting at the final) is the TV's only
 
 const POLL_MS = 15000;
 const TIMEOUT_MS = 15000;
@@ -35,7 +35,7 @@ const MODE_KEY = 'fd.bracketView';
 const SCREEN_MODE_KEY = 'fd.screenView';
 const screenModeFromUrl = (): Mode | null => {
   const v = new URLSearchParams(location.search).get('view');
-  return v === 'bracket' || v === 'tree' ? 'tree' : v === 'rounds' ? 'rounds' : null;
+  return v === 'split' ? 'split' : v === 'bracket' || v === 'tree' ? 'tree' : v === 'rounds' ? 'rounds' : null;
 };
 const meStoreKey = (token: string) => `fd.me.${token}`;
 const FIT_MAX = 2.5; // a small bracket on a big TV grows, but not past this
@@ -230,7 +230,7 @@ function PlayerPage({ view, fetchedAt, stale, onMe, screen, token }: { view: Pub
   const wide = useMedia(WIDE);
   const [modePref, setModePref] = useState<Mode | null>(() => {
     const v = screen ? (screenModeFromUrl() ?? read(SCREEN_MODE_KEY)) : read(MODE_KEY);
-    return v === 'rounds' || v === 'tree' ? v : null;
+    return v === 'rounds' || v === 'tree' || (screen && v === 'split') ? v : null;
   });
   // The venue screen starts in Rounds (big cards, readable across the room); Full bracket shows where the whole
   // bracket is at, fitted to the TV. The choice stays on that screen and goes into its address.
@@ -240,7 +240,7 @@ function PlayerPage({ view, fetchedAt, stale, onMe, screen, token }: { view: Pub
     if (screen) {
       write(SCREEN_MODE_KEY, m);
       const url = new URL(location.href);
-      url.searchParams.set('view', m === 'tree' ? 'bracket' : 'rounds');
+      url.searchParams.set('view', m === 'tree' ? 'bracket' : m);
       history.replaceState(history.state, '', url);
     } else write(MODE_KEY, m);
   };
@@ -291,20 +291,26 @@ function PlayerPage({ view, fetchedAt, stale, onMe, screen, token }: { view: Pub
     return m ? (m.aSeed === seed ? m.a : m.b) : null;
   };
 
-  const tree = mode === 'tree' && matches.length > 0;
+  const tree = (mode === 'tree' || mode === 'split') && matches.length > 0;
   return (
     <main className={cx('pb', tree ? 'pb-treemode' : 'pb-flow', screen && 'pb-screen')}>
-      <Head view={view} fetchedAt={fetchedAt} stale={stale} />
-      {screen && (
-        // On the venue TV: anyone in the room can scan this and follow the bracket on their own phone (names only, no sign-in).
-        <aside className="pb-followqr" aria-label="Follow on your phone">
-          <CheckInQr value={`${location.origin}/b/${token}`} title="Follow the bracket on your phone" />
-          <span>
-            <b>Follow on your phone</b>
-            Scan to see the bracket and who plays next
-          </span>
-        </aside>
-      )}
+      <Head
+        view={view}
+        fetchedAt={fetchedAt}
+        stale={stale}
+        follow={
+          screen ? (
+            // On the venue TV, part of the header: anyone in the room can scan it and follow on their own phone (names only, no sign-in).
+            <div className="pb-followqr">
+              <span>
+                <b>Follow on your phone</b>
+                Bracket and who plays next
+              </span>
+              <CheckInQr value={`${location.origin}/b/${token}`} title="Follow the bracket on your phone" />
+            </div>
+          ) : null
+        }
+      />
 
       {me && state && <MeCard me={me} state={state} path={path} matches={matches} total={total} onPick={toRound} onForget={() => onMe(null)} />}
 
@@ -340,6 +346,11 @@ function PlayerPage({ view, fetchedAt, stale, onMe, screen, token }: { view: Pub
               <button type="button" className={cx(mode === 'tree' && 'on')} aria-pressed={mode === 'tree'} onClick={() => setMode('tree')}>
                 Full bracket
               </button>
+              {screen && (
+                <button type="button" className={cx(mode === 'split' && 'on')} aria-pressed={mode === 'split'} onClick={() => setMode('split')}>
+                  Split bracket
+                </button>
+              )}
             </div>
           </div>
 
@@ -359,7 +370,7 @@ function PlayerPage({ view, fetchedAt, stale, onMe, screen, token }: { view: Pub
           )}
 
           {tree ? (
-            <TreeView view={view} wide={wide} followed={followed} dimOthers={follow !== null} onFollow={setFollow} screen={screen} />
+            <TreeView view={view} wide={wide} followed={followed} dimOthers={follow !== null} onFollow={setFollow} screen={screen} split={screen && mode === 'split'} />
           ) : (
             <RoundsView view={view} followed={followed} dimOthers={follow !== null} mySeed={me?.seed ?? null} path={path} round={screen ? roundInPlay(matches) : round} setRound={setRound} onFollow={setFollow} />
           )}
@@ -673,17 +684,17 @@ function Info({ info, open }: { info: PublicInfo; open?: boolean }) {
 /* ---------- the full bracket: the tree, with Fit ---------- */
 
 /**
- * `screen` (the venue TV): always fitted, and drawn the broadcast way — the two halves of the bracket face each other
- * and meet at the final in the middle, so it's half as tall and the names come out twice as big. An opening round
- * that was mostly byes is dropped once it's over (it is 16 rows of "Bye" with 17–20 players).
+ * `screen` (the venue TV): always fitted; an opening round that was mostly byes is dropped once it's over (it is
+ * 16 rows of "Bye" with 17–20 players). `split`: drawn the broadcast way — the two halves of the bracket face each
+ * other and meet at the final in the middle, so it's half as tall and the names come out twice as big.
  */
-function TreeView({ view, wide, followed, dimOthers, onFollow, screen = false }: { view: PublicBracketView; wide: boolean; followed: number | null; dimOthers: boolean; onFollow: (seed: number | null) => void; screen?: boolean }) {
+function TreeView({ view, wide, followed, dimOthers, onFollow, screen = false, split = false }: { view: PublicBracketView; wide: boolean; followed: number | null; dimOthers: boolean; onFollow: (seed: number | null) => void; screen?: boolean; split?: boolean }) {
   const { matches, rounds: total } = view;
   const forceFit = screen;
   const byRound = Array.from({ length: total }, (_, r) => matches.filter((m) => m.round === r).sort((a, b) => a.index - b.index));
   const r0 = byRound[0] ?? [];
   const from = screen && total > 2 && r0.length > 0 && r0.every((m) => m.status === 'done') && r0.filter((m) => m.bye).length * 2 > r0.length ? 1 : 0;
-  const mirror = screen && total - from >= 2;
+  const mirror = split && total - from >= 2;
   const span = Array.from({ length: Math.max(0, total - 1 - from) }, (_, i) => from + i);
   const columns: { r: number; side: 'l' | 'c' | 'r'; list: PublicMatch[] }[] = mirror
     ? [
@@ -691,7 +702,7 @@ function TreeView({ view, wide, followed, dimOthers, onFollow, screen = false }:
         { r: total - 1, side: 'c' as const, list: byRound[total - 1] },
         ...[...span].reverse().map((r) => ({ r, side: 'r' as const, list: byRound[r].slice(Math.ceil(byRound[r].length / 2)) })),
       ]
-    : byRound.map((list, r) => ({ r, side: 'l' as const, list }));
+    : byRound.slice(from).map((list, i) => ({ r: from + i, side: 'l' as const, list }));
   const [fitPref, setFitPref] = useState<boolean | null>(() => {
     const v = read(FIT_KEY);
     return v === null ? null : v === '1';
@@ -883,7 +894,7 @@ function TreeView({ view, wide, followed, dimOthers, onFollow, screen = false }:
   );
 }
 
-function Head({ view, fetchedAt, stale }: { view: PublicBracketView; fetchedAt: number; stale: boolean }) {
+function Head({ view, fetchedAt, stale, follow }: { view: PublicBracketView; fetchedAt: number; stale: boolean; follow?: ReactNode }) {
   const crowned = !!view.champion;
   const kicker = [view.campaign, view.game, view.date && fmtDate(view.date, { weekday: 'short', day: 'numeric', month: 'short' })].filter(Boolean).join(' · ');
   return (
@@ -899,6 +910,7 @@ function Head({ view, fetchedAt, stale }: { view: PublicBracketView; fetchedAt: 
         </span>
         <Freshness at={fetchedAt} stale={stale} />
       </div>
+      {follow}
     </header>
   );
 }
