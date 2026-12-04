@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Readable in a bright store (accessibility scan).** Grey labels (`--muted`) go from 4.2:1 to 5.4:1 contrast and the red (`--accent`) from 4.3:1 to 5.1:1 on cards, meeting WCAG AA for small text everywhere they're used; the look is unchanged. The player page and the venue screen get a main landmark. The accessibility scan of the player, check-in and venue screen pages now reports no violations.
+
 - **Event-day changes from a full simulation (HQ and admin side by side, 20 players).**
   - **Group photo before the bracket goes out.** A bracket built here or loaded from Toornament (by HQ or the 12:30 check) is now *held*: players' pages and the venue screen say it isn't out yet, and no match can be called. Match day shows **Before the bracket goes out — Group photo, then release**: take the photo (standee in the middle, players on both sides), then **Release the bracket**. Before 12:30 (the campaign's Toornament check time) it asks first. HQ can release without a photo if the desk can't take one, and sees the photo and who released it on the store's page. The campaign card says "bracket waiting for the group photo" until then.
   - **Venue check-in screen** (`/s/<token>`): one link for a TV or laptop by the desk, no sign-in. It shows the store, a big QR, three steps and "17 of 21 players here" counting up. Once the bracket is released it becomes the live bracket for the room: Playing now, then the current round in big cards, moving on by itself. Counts only, never names. Match day → Player QR check-in has **Open check-in screen ↗** and **Copy screen link**.
