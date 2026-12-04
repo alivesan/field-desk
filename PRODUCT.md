@@ -18,5 +18,5 @@ Field Desk runs in-store gaming tournaments (currently Tekken 8 for a retail cam
 
 ## Brand commitments
 
-- Look: esports-broadcast graphics, kept minimal and clean (chosen by the owner, 2026-12-04). Light app for phones under shop lights; the venue TV runs the same system dark.
+- Look: esports-broadcast graphics, kept minimal and clean (chosen by the owner, 2026-12-04). Colours chosen by the owner: graphite + safety orange as the default dark theme, warm light + burnt orange as the light theme (switch in the top bar, per device). The venue TV is always dark. No violet or indigo.
 - Tone: plain, short, kind instructions for people in a hurry.

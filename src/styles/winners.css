@@ -393,7 +393,7 @@
 .wn-person.first .chip.accent {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .wn-person.second .wn-name {
   font-size: 22px;

@@ -689,7 +689,7 @@ button.today-tile:focus-visible {
 .jstep.done .jmark {
   background: var(--ok);
   border-color: var(--ok);
-  color: #fff;
+  color: var(--on-ok);
 }
 .jstep.done .jmark svg {
   width: 16px;
@@ -757,7 +757,7 @@ button.today-tile:focus-visible {
   vertical-align: 2px;
   border-radius: 50%;
   background: var(--ok);
-  color: #fff;
+  color: var(--on-ok);
 }
 .task-card h3 .h3-tick svg {
   width: 11px;

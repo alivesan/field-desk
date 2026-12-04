@@ -1080,13 +1080,14 @@ code {
   height: 24px;
   padding: 0 calc(10px + var(--slant) / 2);
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
   font-weight: 700;
   letter-spacing: 0.06em;
   clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
 }
 .station.live .station-top .label:first-child {
   background: var(--accent);
+  color: var(--on-accent);
 }
 .live-dot {
   color: var(--ink) !important;
@@ -1341,24 +1342,24 @@ code {
 .board {
   min-height: 100vh;
   /* The signed-in venue board: the broadcast system, dark — the same values as the venue TV (screen.css). */
-  background: #0d0f14;
-  color: #f2f3f7;
+  background: #18191b;
+  color: #eff0f1;
   padding: clamp(20px, 4vw, 56px);
   /* Text on the board is drawn in --paper (light on dark), so only the colours with a job change here. */
   --muted: #a3a9b6;
-  --rule: rgba(242, 243, 247, 0.14);
-  --accent: #9d84ff;
-  --accent-soft: rgba(157, 132, 255, 0.16);
-  --live: #ff5a5f;
-  --ok: #5fd49a;
-  --warn: #f0b25a;
+  --rule: rgba(239, 240, 241, 0.14);
+  --accent: #ff4a1f;
+  --accent-soft: rgba(255, 74, 31, 0.16);
+  --live: #ff3045;
+  --ok: #3fcf8e;
+  --warn: #f5b14c;
 }
 .board-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
   gap: 24px;
-  border-bottom: 1px solid #f2f3f7;
+  border-bottom: 1px solid #eff0f1;
   padding-bottom: 20px;
 }
 .board-head h1 {
@@ -1531,8 +1532,8 @@ code {
   content: '';
   width: 8px;
   height: 4px;
-  border-left: 2px solid #fff;
-  border-bottom: 2px solid #fff;
+  border-left: 2px solid var(--on-ok);
+  border-bottom: 2px solid var(--on-ok);
   transform: translateY(-1px) rotate(-45deg);
 }
 .steps li.done strong {
@@ -1863,8 +1864,8 @@ code {
   content: '';
   width: 8px;
   height: 4px;
-  border-left: 2px solid #fff;
-  border-bottom: 2px solid #fff;
+  border-left: 2px solid var(--on-ok);
+  border-bottom: 2px solid var(--on-ok);
   transform: translateY(-1px) rotate(-45deg);
 }
 .slot-text {
@@ -2019,7 +2020,7 @@ code {
   opacity: 1;
 }
 .lap-tab.on small {
-  color: rgba(242, 243, 247, 0.7);
+  color: rgba(239, 240, 241, 0.7);
 }
 .lap-panel {
   margin-top: 10px;
@@ -2594,4 +2595,37 @@ code {
 .phead:has(+ .tasks) {
   border-bottom-color: transparent;
   padding-bottom: 8px;
+}
+
+/* The theme switch in the top bar: dark (default) or light, per device. */
+.theme-toggle {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.theme-toggle:hover {
+  border-color: var(--ink);
+}
+.mast-inner .theme-toggle + * {
+  margin-left: 10px;
+}
+@media (max-width: 420px) {
+  /* room for the way back ("← My stores") next to the theme switch on a phone */
+  .mast-inner .beta {
+    display: none;
+  }
+  .theme-toggle {
+    width: 34px;
+    height: 34px;
+  }
 }

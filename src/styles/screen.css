@@ -5,11 +5,11 @@
  */
 
 .scr {
-  --scr-bg: #0d0f14;
-  --scr-ink: #f2f3f7;
-  --scr-dim: #a3a9b6; /* 8:1 on the graphite */
-  --scr-rule: rgba(242, 243, 247, 0.14);
-  --accent: #9d84ff; /* the violet, lifted for a dark ground: 6.5:1 */
+  --scr-bg: #18191b;
+  --scr-ink: #eff0f1;
+  --scr-dim: #a4a8b0; /* 7.4:1 on the graphite */
+  --scr-rule: rgba(239, 240, 241, 0.12);
+  --accent: #ff4a1f; /* safety orange */
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--scr-bg);
@@ -276,29 +276,33 @@
 /* The bracket on the TV (PublicBracketPage with `screen`): the same broadcast system, dark. Token overrides only —
    every card, tag and row below follows them. */
 .pb.pb-screen {
-  --paper: #0d0f14;
-  --paper-2: #161a22;
-  --paper-3: #222734;
-  --card: #161a22;
-  --ink: #f2f3f7;
-  --ink-2: #cdd1da;
-  --muted: #a3a9b6;
-  --rule: rgba(242, 243, 247, 0.14);
-  --accent: #9d84ff;
-  --accent-2: #b3a0ff;
-  --accent-soft: rgba(157, 132, 255, 0.16);
-  --ok: #5fd49a;
-  --ok-soft: rgba(95, 212, 154, 0.14);
-  --warn: #f0b25a;
-  --warn-soft: rgba(240, 178, 90, 0.14);
-  --live: #ff5a5f;
+  --paper: #18191b;
+  --paper-2: #222427;
+  --paper-3: #2e3034;
+  --card: #222427;
+  --ink: #eff0f1;
+  --ink-2: #c9ccd1;
+  --muted: #a4a8b0;
+  --rule: rgba(239, 240, 241, 0.12);
+  --accent: #ff4a1f;
+  --accent-2: #ff6a45;
+  --accent-soft: rgba(255, 74, 31, 0.16);
+  --ok: #3fcf8e;
+  --ok-soft: rgba(63, 207, 142, 0.14);
+  --warn: #f5b14c;
+  --warn-soft: rgba(245, 177, 76, 0.14);
+  --live: #ff3045;
+  --on-ink: #18191b;
+  --on-accent: #18191b;
+  --on-ok: #18191b;
+  --on-warn: #18191b;
   background: var(--paper);
   color: var(--ink);
   color-scheme: dark;
 }
 .pb.pb-screen .pb-followqr {
   background: #fff;
-  color: #0d0f14;
+  color: #18191b;
   border-color: transparent;
 }
 .pb.pb-screen .pb-followqr span {

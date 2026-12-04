@@ -205,7 +205,7 @@
   background: var(--accent-soft);
 }
 .bstate.live {
-  color: #fff;
+  color: var(--on-accent);
   background: var(--accent);
   border-color: var(--accent);
 }
@@ -219,8 +219,8 @@
   --pulse: var(--accent);
 }
 .bstate i.bdot {
-  background: #fff;
-  --pulse: #fff;
+  background: var(--on-accent);
+  --pulse: var(--on-accent);
 }
 .bstate.done {
   color: var(--paper);
@@ -1082,7 +1082,7 @@ fieldset.sheet-actions[disabled] {
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #f2f3f7;
+  color: #eff0f1;
 }
 .board-dot {
   display: inline-block;
@@ -1115,7 +1115,7 @@ fieldset.sheet-actions[disabled] {
   position: absolute;
   inset: -8% -6%;
   z-index: -1;
-  background: radial-gradient(55% 60% at 26% 52%, rgba(157, 132, 255, 0.3), transparent 72%);
+  background: radial-gradient(55% 60% at 26% 52%, rgba(255, 74, 31, 0.3), transparent 72%);
   animation: board-glow 6s ease-in-out infinite alternate;
 }
 @keyframes board-glow {
@@ -1133,7 +1133,7 @@ fieldset.sheet-actions[disabled] {
 }
 .board .board-champ h2 {
   max-width: 14ch;
-  color: #f2f3f7;
+  color: #eff0f1;
   font-size: clamp(72px, 14vw, 240px);
   line-height: 0.95;
   animation: champ-rise 0.9s var(--ease-out) 0.15s both;
@@ -1150,7 +1150,7 @@ fieldset.sheet-actions[disabled] {
 }
 .board .board-champ.waiting h2 {
   max-width: none;
-  color: #f2f3f7;
+  color: #eff0f1;
   animation: none;
 }
 .board .board-champ.waiting h2::after {

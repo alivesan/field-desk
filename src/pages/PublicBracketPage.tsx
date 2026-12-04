@@ -412,7 +412,7 @@ function MeCard({ me, state, path, matches, total, onPick, onForget }: { me: Pub
         {state.kind === 'live' ? (
           <>
             <strong className="pb-me-big">
-              <i className="pb-dot fd-pulse" aria-hidden /> You’re on{state.station ? ` — Station ${state.station}` : ''}
+              <i className="pb-dot fd-pulse" aria-hidden /> You’re on{state.station ? ` — Station ${state.station}` : ''}
             </strong>
             <span>
               {matchLabel(state.match)} · {rn(state.match.round)} vs <b>{vs(state.opponent, state.match)}</b>. Go to the station now.
