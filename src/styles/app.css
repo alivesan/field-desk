@@ -24,7 +24,7 @@
   max-width: var(--page-desk, 1240px);
 }
 .mast-mark {
-  font: italic 400 22px/1 var(--serif);
+  font: 700 22px/1 var(--display);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -213,21 +213,32 @@
 }
 
 .phead {
-  padding: 48px 0 32px;
-  border-bottom: 1px solid var(--rule);
-  margin-bottom: 32px;
+  padding: 32px 0 24px;
+  border-bottom: 2px solid var(--ink);
+  margin-bottom: 28px;
 }
+/* Under the title: the campaign and the kind of page. */
 .kicker {
-  font: 500 11px/1.3 var(--mono);
-  letter-spacing: 0.1em;
+  margin-top: 10px;
+  font: 600 12px/1.35 var(--sans);
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--accent);
-  margin-bottom: 16px;
+  color: var(--muted);
 }
 .phead h1 {
-  font-size: clamp(38px, 8vw, 68px);
-  line-height: 0.95;
-  max-width: 14ch;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  max-width: 18ch;
+}
+@media (min-width: 720px) {
+  .phead {
+    padding-top: 44px;
+  }
+  .phead h1 {
+    font-size: 46px;
+  }
 }
 .shell:has(.hq-wide) .phead h1,
 .page.wide .phead h1 {
@@ -489,7 +500,7 @@
   letter-spacing: 0.06em;
 }
 .ev-name {
-  font: 400 25px/1.12 var(--serif);
+  font: 700 25px/1.12 var(--display);
   transition: color 0.15s;
 }
 .ev-meta {
@@ -508,7 +519,7 @@
   padding: 40px 0;
 }
 .empty-state p {
-  font: italic 400 28px/1 var(--serif);
+  font: 700 28px/1 var(--display);
   margin: 0 0 12px;
   color: var(--muted);
 }
@@ -724,7 +735,7 @@
   border-left: 1px solid var(--rule);
 }
 .speed-nums strong {
-  font: 300 clamp(36px, 8vw, 56px) / 1 var(--serif);
+  font: 700 clamp(36px, 8vw, 56px) / 1 var(--display);
   font-variant-numeric: tabular-nums;
 }
 .speed-nums strong.pulse {
@@ -810,7 +821,7 @@
   gap: 4px;
 }
 .day-stats strong {
-  font: 400 52px/0.9 var(--serif);
+  font: 700 52px/0.9 var(--display);
   font-variant-numeric: tabular-nums;
 }
 .day-stats strong small {
@@ -902,7 +913,7 @@
   border: 0;
   background: none;
   padding: 14px 0 12px;
-  font: 400 22px/1 var(--serif);
+  font: 700 22px/1 var(--display);
   color: var(--muted);
   cursor: pointer;
   border-bottom: 3px solid transparent;
@@ -981,7 +992,7 @@ code {
   color: var(--muted);
 }
 .roster-row .pname {
-  font: 400 20px/1.15 var(--serif);
+  font: 700 20px/1.15 var(--display);
 }
 .roster-row .pstate {
   font: 500 11px/1 var(--mono);
@@ -1044,6 +1055,8 @@ code {
 }
 .station {
   border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: var(--card);
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -1060,11 +1073,24 @@ code {
   padding-bottom: 10px;
   border-bottom: 1px solid var(--rule);
 }
+/* The station's name is a broadcast plate: dark, slanted, like a stream's score bug. */
 .station-top .label:first-child {
-  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 calc(10px + var(--slant) / 2);
+  background: var(--ink);
+  color: var(--on-ink);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+}
+.station.live .station-top .label:first-child {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .live-dot {
-  color: var(--accent) !important;
+  color: var(--ink) !important;
 }
 .live-dot::before {
   content: '';
@@ -1072,7 +1098,7 @@ code {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--live);
   margin-right: 6px;
   vertical-align: 1px;
   animation: pulse 1.4s ease-in-out infinite;
@@ -1085,13 +1111,13 @@ code {
 }
 .versus.quiet {
   align-items: center;
-  font: 400 24px/1.1 var(--serif);
+  font: 700 24px/1.1 var(--display);
 }
 .versus.quiet span:last-child {
   text-align: right;
 }
 .vs {
-  font: italic 400 18px/1 var(--serif);
+  font: 700 18px/1 var(--display);
   color: var(--muted);
   align-self: center;
 }
@@ -1107,7 +1133,7 @@ code {
   border-color: var(--ink);
 }
 .btn.win span {
-  font: 400 20px/1.05 var(--serif);
+  font: 700 20px/1.05 var(--display);
   text-align: center;
 }
 .btn.win small {
@@ -1162,7 +1188,7 @@ code {
   border-bottom: 1px solid var(--rule);
 }
 .qn {
-  font: 400 28px/1 var(--serif);
+  font: 700 28px/1 var(--display);
   color: var(--accent);
 }
 .qlist.quiet .qn,
@@ -1176,7 +1202,7 @@ code {
   min-width: 0;
 }
 .qpair {
-  font: 400 21px/1.2 var(--serif);
+  font: 700 21px/1.2 var(--display);
 }
 .qpair em {
   font-size: 0.7em;
@@ -1315,18 +1341,25 @@ code {
 
 .board {
   min-height: 100vh;
-  background: #121110;
-  color: #f3f0e8;
+  /* The signed-in venue board: the broadcast system, dark — the same values as the venue TV (screen.css). */
+  background: #18191b;
+  color: #eff0f1;
   padding: clamp(20px, 4vw, 56px);
-  --muted: #8d877c;
-  --rule: rgba(243, 240, 232, 0.16);
+  /* Text on the board is drawn in --paper (light on dark), so only the colours with a job change here. */
+  --muted: #a3a9b6;
+  --rule: rgba(239, 240, 241, 0.14);
+  --accent: #ff4a1f;
+  --accent-soft: rgba(255, 74, 31, 0.16);
+  --live: #ff3045;
+  --ok: #3fcf8e;
+  --warn: #f5b14c;
 }
 .board-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
   gap: 24px;
-  border-bottom: 1px solid #f3f0e8;
+  border-bottom: 1px solid #eff0f1;
   padding-bottom: 20px;
 }
 .board-head h1 {
@@ -1334,7 +1367,7 @@ code {
   margin-top: 8px;
 }
 .board-head time {
-  font: 400 clamp(32px, 5vw, 72px) / 1 var(--serif);
+  font: 700 clamp(32px, 5vw, 72px) / 1 var(--display);
   font-variant-numeric: tabular-nums;
 }
 .board-grid {
@@ -1357,12 +1390,12 @@ code {
   border-bottom: 1px solid var(--rule);
 }
 .board-stn {
-  font: 400 clamp(64px, 8vw, 120px) / 0.8 var(--serif);
+  font: 700 clamp(64px, 8vw, 120px) / 0.8 var(--display);
   color: var(--accent);
   min-width: 1ch;
 }
 .board-pair {
-  font: 400 clamp(32px, 4vw, 60px) / 1.05 var(--serif);
+  font: 700 clamp(32px, 4vw, 60px) / 1.05 var(--display);
   margin-top: 6px;
 }
 .board-pair em {
@@ -1387,18 +1420,18 @@ code {
   border-bottom: 1px solid var(--rule);
 }
 .board-qn {
-  font: 400 40px/1 var(--serif);
+  font: 700 40px/1 var(--display);
   color: var(--muted);
 }
 .board-needed {
   margin-top: 40px;
 }
 .board-needed p {
-  font: 400 clamp(22px, 2.4vw, 34px) / 1.3 var(--serif);
+  font: 700 clamp(22px, 2.4vw, 34px) / 1.3 var(--display);
   margin: 0;
 }
 .board-empty {
-  font: italic 400 28px/1.2 var(--serif);
+  font: 700 28px/1.2 var(--display);
   color: var(--muted);
 }
 .board-champ {
@@ -1411,7 +1444,7 @@ code {
 }
 .board-runner {
   margin: 24px 0 0;
-  font: 400 clamp(24px, 3.2vw, 44px) / 1.2 var(--serif);
+  font: 700 clamp(24px, 3.2vw, 44px) / 1.2 var(--display);
   color: var(--ink-2);
 }
 @media (max-width: 800px) {
@@ -1447,7 +1480,7 @@ code {
   margin-top: 28px;
 }
 .task-card h3 {
-  font: 400 24px/1.1 var(--serif);
+  font: 700 24px/1.1 var(--display);
   padding-bottom: 10px;
   border-bottom: 1px solid var(--ink);
 }
@@ -1499,8 +1532,8 @@ code {
   content: '';
   width: 8px;
   height: 4px;
-  border-left: 2px solid #fff;
-  border-bottom: 2px solid #fff;
+  border-left: 2px solid var(--on-ok);
+  border-bottom: 2px solid var(--on-ok);
   transform: translateY(-1px) rotate(-45deg);
 }
 .steps li.done strong {
@@ -1535,7 +1568,7 @@ code {
   margin-bottom: 4px;
 }
 .member-name input {
-  font: 400 25px/1.12 var(--serif);
+  font: 700 25px/1.12 var(--display);
   border: 0;
   border-bottom: 1px solid transparent;
   background: none;
@@ -1744,7 +1777,7 @@ code {
 }
 .context {
   margin: 0 0 8px;
-  font: italic 400 17px/1.4 var(--serif);
+  font: 700 17px/1.4 var(--display);
   color: var(--ink-2);
 }
 .pair {
@@ -1831,8 +1864,8 @@ code {
   content: '';
   width: 8px;
   height: 4px;
-  border-left: 2px solid #fff;
-  border-bottom: 2px solid #fff;
+  border-left: 2px solid var(--on-ok);
+  border-bottom: 2px solid var(--on-ok);
   transform: translateY(-1px) rotate(-45deg);
 }
 .slot-text {
@@ -1960,7 +1993,7 @@ code {
   cursor: pointer;
 }
 .lap-tab span {
-  font: 400 22px/1 var(--serif);
+  font: 700 22px/1 var(--display);
 }
 .lap-tab small {
   font: 500 9.5px/1 var(--mono);
@@ -1987,7 +2020,7 @@ code {
   opacity: 1;
 }
 .lap-tab.on small {
-  color: rgba(243, 240, 232, 0.7);
+  color: rgba(239, 240, 241, 0.7);
 }
 .lap-panel {
   margin-top: 10px;
@@ -2001,7 +2034,7 @@ code {
   padding-bottom: 6px;
 }
 .lap-head strong {
-  font: 400 24px/1 var(--serif);
+  font: 700 24px/1 var(--display);
 }
 .lap-head .label {
   color: var(--accent);
@@ -2137,7 +2170,7 @@ code {
 }
 .inbox-text strong {
   display: block;
-  font: 400 21px/1.15 var(--serif);
+  font: 700 21px/1.15 var(--display);
 }
 .inbox-list li:not(.new) .inbox-text strong {
   color: var(--ink-2);
@@ -2308,17 +2341,17 @@ code {
   border-top: 3px solid var(--accent);
   background: var(--paper);
   color: var(--ink);
-  box-shadow: 0 18px 60px rgba(22, 21, 19, 0.28);
+  box-shadow: 0 18px 60px rgba(14, 16, 21, 0.28);
 }
 .ask::backdrop {
-  background: rgba(22, 21, 19, 0.42);
+  background: rgba(14, 16, 21, 0.42);
 }
 .ask form {
   padding: 22px 22px 18px;
 }
 .ask-text {
   margin: 0 0 20px;
-  font: 400 19px/1.35 var(--serif);
+  font: 700 19px/1.35 var(--display);
   letter-spacing: -0.01em;
 }
 .ask .row.end .btn {
@@ -2449,7 +2482,7 @@ code {
 }
 .qbox-no {
   flex: none;
-  font: 400 18px/1 var(--serif);
+  font: 700 18px/1 var(--display);
   letter-spacing: 0;
   color: var(--accent);
 }
@@ -2504,7 +2537,7 @@ code {
 .qbox-row.tbd {
   color: var(--muted);
   font-size: 14px;
-  font-style: italic;
+  font-style: normal;
 }
 .qbox-row.tbd .qbox-seed {
   border: 1px dashed var(--rule);
@@ -2547,4 +2580,52 @@ code {
 }
 .setup-group-photo .hint {
   margin: 4px 0 10px;
+}
+
+/* The campaign page's "1 of 2 stores finished · Close campaign" row: its own line, clear of the Stores heading. */
+.page > span.finish {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: -8px 0 32px;
+}
+
+/* A page whose first block draws its own heavy top edge (the admin's store cards) keeps one line, not two. */
+.phead:has(+ .tasks) {
+  border-bottom-color: transparent;
+  padding-bottom: 8px;
+}
+
+/* The theme switch in the top bar: dark (default) or light, per device. */
+.theme-toggle {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.theme-toggle:hover {
+  border-color: var(--ink);
+}
+.mast-inner .theme-toggle + * {
+  margin-left: 10px;
+}
+@media (max-width: 420px) {
+  /* room for the way back ("← My stores") next to the theme switch on a phone */
+  .mast-inner .beta {
+    display: none;
+  }
+  .theme-toggle {
+    width: 34px;
+    height: 34px;
+  }
 }

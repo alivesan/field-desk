@@ -23,7 +23,7 @@
   flex: 1 1 260px;
 }
 .approve-text strong {
-  font: 400 26px/1.1 var(--serif);
+  font: 700 26px/1.1 var(--display);
 }
 .approve.done .approve-text strong {
   color: var(--ok);
@@ -65,7 +65,7 @@
   background: var(--ok-soft);
 }
 .finish-panel h2 {
-  font: 400 22px/1.15 var(--serif);
+  font: 700 22px/1.15 var(--display);
   margin: 0 0 4px;
 }
 .finish-panel.done h2 {

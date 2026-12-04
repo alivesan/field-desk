@@ -22,11 +22,12 @@
   width: min(440px, 100%);
 }
 .ci-kicker {
-  font: 500 11px/1.3 var(--mono);
-  letter-spacing: 0.1em;
+  /* the meta line sits under the title, as on every other page */
+  font: 600 12px/1.3 var(--sans);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--accent);
-  margin-bottom: 20px;
+  color: var(--muted);
+  margin: 12px 0 4px;
 }
 .ci-kicker.ok {
   color: var(--ok);
@@ -46,7 +47,7 @@
   margin: 18px 0 0;
 }
 .ci-wait {
-  font: italic 400 24px/1.2 var(--serif);
+  font: 700 24px/1.2 var(--display);
   color: var(--muted);
 }
 .ci-field {
@@ -116,7 +117,7 @@
   top: 13px;
   width: 12px;
   height: 22px;
-  border: solid #fff;
+  border: solid var(--on-ok);
   border-width: 0 3px 3px 0;
   transform: rotate(45deg);
 }
@@ -173,7 +174,7 @@
   align-items: baseline;
   flex-wrap: wrap;
   margin-top: 14px;
-  font: 400 13px/1.4 var(--mono);
+  font: 400 13px/1.4 var(--code);
   color: var(--ink-2);
   word-break: break-all;
 }
@@ -249,7 +250,7 @@
   text-transform: uppercase;
   padding: 3px 6px;
   background: var(--ok);
-  color: #fff;
+  color: var(--on-ok);
 }
 
 /* registered at the desk on the day — HQ still has to add them on Toornament */
@@ -259,7 +260,7 @@
   text-transform: uppercase;
   padding: 3px 6px;
   background: var(--warn);
-  color: #fff;
+  color: var(--on-warn);
 }
 
 /* ---------- match day: on-the-spot registration ---------- */
@@ -372,14 +373,14 @@
   background: var(--ink);
   color: var(--paper);
   font-size: 14px;
-  box-shadow: 0 6px 24px rgba(22, 21, 19, 0.18);
+  box-shadow: 0 6px 24px rgba(14, 16, 21, 0.18);
 }
 .joined-item strong {
   font-weight: 600;
 }
 .joined-item .link {
   color: var(--paper);
-  text-decoration-color: rgba(243, 240, 232, 0.4);
+  text-decoration-color: rgba(239, 240, 241, 0.4);
   flex: none;
 }
 .joined-item .link + .link {
@@ -423,19 +424,19 @@
   margin-top: 40px;
   padding: clamp(16px, 1.6vw, 28px);
   background: #fff;
-  color: #121110;
+  color: #18191b;
   text-align: center;
 }
 .board-qr h2 {
   font-size: clamp(30px, 3vw, 52px);
   margin-top: 14px;
-  color: #121110;
+  color: #18191b;
 }
 .board-qr p {
   margin: 10px 0 0;
   font-size: clamp(15px, 1.2vw, 22px);
   line-height: 1.35;
-  color: #3a3833;
+  color: #353a45;
 }
 .board-qr .board-qr-url {
   font: 500 clamp(11px, 0.8vw, 15px) / 1.3 var(--mono);
@@ -509,7 +510,7 @@ ul.roster .roster-row .pmain:focus-visible .pname {
 .sheet-title {
   margin: 4px 0 0;
   padding-right: 40px;
-  font: 400 36px/1.05 var(--serif);
+  font: 700 36px/1.05 var(--display);
   letter-spacing: -0.022em;
   overflow-wrap: anywhere;
 }
@@ -563,7 +564,7 @@ ul.roster .roster-row .pmain:focus-visible .pname {
   padding: 18px 16px;
   background: var(--paper-2);
   color: var(--muted);
-  font: italic 400 20px/1.2 var(--serif);
+  font: 700 20px/1.2 var(--display);
 }
 .sheet-buttons {
   display: flex;
@@ -630,7 +631,7 @@ ul.roster .roster-row .pmain:focus-visible .pname {
 }
 .cistrip-count {
   display: inline-block;
-  font: 400 clamp(30px, 8vw, 40px) / 1 var(--serif);
+  font: 700 clamp(30px, 8vw, 40px) / 1 var(--display);
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   transform-origin: left bottom;

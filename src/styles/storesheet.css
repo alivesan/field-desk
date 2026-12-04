@@ -5,7 +5,7 @@
 }
 .store-sheet .index-head h3 {
   margin: 0;
-  font: 400 24px/1.2 var(--serif);
+  font: 700 24px/1.2 var(--display);
   letter-spacing: -0.015em;
 }
 .store-sheet > .hint {
@@ -44,7 +44,7 @@
   align-items: center;
 }
 .ss-name {
-  font: 400 18px/1.25 var(--serif);
+  font: 700 18px/1.25 var(--display);
   letter-spacing: -0.01em;
   min-width: 0;
   overflow-wrap: anywhere;

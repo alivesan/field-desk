@@ -40,7 +40,7 @@
   overflow-y: auto;
   background: var(--paper);
   border: 1px solid var(--ink);
-  box-shadow: 0 10px 30px rgba(22, 21, 19, 0.12);
+  box-shadow: 0 10px 30px rgba(14, 16, 21, 0.12);
   padding: 16px;
   text-transform: none;
   letter-spacing: normal;
@@ -79,7 +79,7 @@
 .syncs-empty {
   margin: 14px 0 2px;
   color: var(--muted);
-  font: italic 400 15px/1.4 var(--serif);
+  font: 700 15px/1.4 var(--display);
 }
 .syncs-group {
   margin-top: 14px;

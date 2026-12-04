@@ -110,7 +110,7 @@
   border-left: 3px solid var(--ink);
   background: var(--ink);
   color: var(--paper);
-  box-shadow: 0 10px 30px rgba(22, 21, 19, 0.22);
+  box-shadow: 0 10px 30px rgba(14, 16, 21, 0.22);
   font: 500 13.5px/1.35 var(--sans);
   text-align: left;
   cursor: pointer;

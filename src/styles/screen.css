@@ -5,10 +5,11 @@
  */
 
 .scr {
-  --scr-bg: #141311;
-  --scr-ink: #f3f0e8;
-  --scr-dim: rgba(243, 240, 232, 0.62);
-  --scr-rule: rgba(243, 240, 232, 0.16);
+  --scr-bg: #18191b;
+  --scr-ink: #eff0f1;
+  --scr-dim: #a4a8b0; /* 7.4:1 on the graphite */
+  --scr-rule: rgba(239, 240, 241, 0.12);
+  --accent: #ff4a1f; /* safety orange */
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--scr-bg);
@@ -31,7 +32,7 @@
   color: var(--scr-dim);
 }
 .scr-wait {
-  font: italic 400 clamp(22px, 3vw, 34px) / 1.2 var(--serif);
+  font: 700 clamp(22px, 3vw, 34px) / 1.2 var(--display);
 }
 
 .scr-grid {
@@ -58,8 +59,8 @@
 }
 .scr-call {
   margin: 0.6em 0 0;
-  font: 400 clamp(28px, 4vw, 64px) / 1.05 var(--serif);
-  font-style: italic;
+  font: 700 clamp(28px, 4vw, 64px) / 1.05 var(--display);
+  font-style: normal;
   color: var(--scr-ink);
 }
 .scr-note {
@@ -106,7 +107,7 @@
 }
 .scr-here {
   display: inline-block;
-  font: 400 clamp(56px, 8vw, 128px) / 0.9 var(--serif);
+  font: 700 clamp(56px, 8vw, 128px) / 0.9 var(--display);
   color: var(--scr-ink);
 }
 .scr-here.bump {
@@ -237,36 +238,81 @@
   font-size: 34px;
 }
 
-/* The TV bracket: a QR in the corner so anyone in the room can follow on their phone. */
+/* The bracket on the TV (PublicBracketPage with `screen`): the same broadcast system, dark. Token overrides only —
+   every card, tag and row below follows them. */
+.pb.pb-screen {
+  --paper: #18191b;
+  --paper-2: #222427;
+  --paper-3: #2e3034;
+  --card: #222427;
+  --ink: #eff0f1;
+  --ink-2: #c9ccd1;
+  --muted: #a4a8b0;
+  --rule: rgba(239, 240, 241, 0.12);
+  --accent: #ff4a1f;
+  --accent-2: #ff6a45;
+  --accent-soft: rgba(255, 74, 31, 0.16);
+  --ok: #3fcf8e;
+  --ok-soft: rgba(63, 207, 142, 0.14);
+  --warn: #f5b14c;
+  --warn-soft: rgba(245, 177, 76, 0.14);
+  --live: #ff3045;
+  --on-ink: #18191b;
+  --on-accent: #18191b;
+  --on-ok: #18191b;
+  --on-warn: #18191b;
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: dark;
+}
+/* Follow on your phone: part of the TV header, at its right end — words, then the QR on a small white tile
+   (the white is the QR's quiet zone, so phones can read it). */
+.pb.pb-screen {
+  position: relative;
+  padding-bottom: 32px;
+}
+.pb.pb-screen .pb-head {
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 32px;
+}
+.pb.pb-screen .pb-title {
+  flex: 1;
+}
+.pb.pb-screen .pb-status {
+  align-self: flex-end;
+  padding-bottom: 4px;
+}
 .pb-followqr {
-  position: fixed;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: max(16px, env(safe-area-inset-bottom));
-  z-index: 5;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px 10px 10px;
-  background: var(--paper);
-  border: 1px solid var(--ink);
-  box-shadow: 0 8px 28px rgba(22, 21, 19, 0.18);
-}
-.pb-followqr .qr {
-  width: clamp(96px, 11vw, 150px);
-  height: auto;
+  gap: 14px;
+  padding-left: 28px;
+  border-left: 1px solid var(--rule);
 }
 .pb-followqr span {
   display: grid;
   gap: 4px;
-  max-width: 14ch;
-  font-size: 14px;
-  line-height: 1.3;
-  color: var(--ink-2);
+  text-align: right;
+  font: 500 14px/1.3 var(--sans);
+  color: var(--muted);
 }
 .pb-followqr b {
-  font: 400 20px/1.1 var(--serif);
+  font: 700 18px/1.1 var(--display);
+  letter-spacing: -0.01em;
   color: var(--ink);
 }
-.pb.pb-screen {
-  padding-bottom: 200px; /* room for the corner QR */
+.pb-followqr .qr {
+  flex: none;
+  width: 96px;
+  height: auto;
+  padding: 5px;
+  background: #fff;
+  border-radius: 2px;
+}
+
+/* Full and split bracket on the TV: the chart gets the whole width. */
+.pb.pb-screen.pb-treemode {
+  padding-left: 24px;
+  padding-right: 24px;
 }

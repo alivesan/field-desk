@@ -205,7 +205,7 @@
   background: var(--accent-soft);
 }
 .bstate.live {
-  color: #fff;
+  color: var(--on-accent);
   background: var(--accent);
   border-color: var(--accent);
 }
@@ -219,8 +219,8 @@
   --pulse: var(--accent);
 }
 .bstate i.bdot {
-  background: #fff;
-  --pulse: #fff;
+  background: var(--on-accent);
+  --pulse: var(--on-accent);
 }
 .bstate.done {
   color: var(--paper);
@@ -643,7 +643,7 @@
 .bracket-scroll .bslot.open,
 .bracket-scroll .bslot.bye {
   color: var(--muted);
-  font-style: italic;
+  font-style: normal;
 }
 
 @media (max-width: 600px) {
@@ -668,7 +668,7 @@
   border-top: 3px solid var(--accent);
   background: var(--paper);
   color: var(--ink);
-  box-shadow: 0 -12px 48px rgba(22, 21, 19, 0.28);
+  box-shadow: 0 -12px 48px rgba(14, 16, 21, 0.28);
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -676,7 +676,7 @@
   animation: sheet-in var(--dur-3) var(--ease-out);
 }
 .sheet::backdrop {
-  background: rgba(22, 21, 19, 0.42);
+  background: rgba(14, 16, 21, 0.42);
 }
 .sheet[open]::backdrop {
   animation: sheet-fade var(--dur-2) ease-out;
@@ -713,7 +713,7 @@
 @media (min-width: 640px) {
   .sheet {
     margin: auto;
-    box-shadow: 0 18px 60px rgba(22, 21, 19, 0.28);
+    box-shadow: 0 18px 60px rgba(14, 16, 21, 0.28);
   }
   .sheet-grab {
     display: none;
@@ -758,7 +758,7 @@
   background: var(--paper-2);
 }
 .sheet-player strong {
-  font: 400 22px/1.1 var(--serif);
+  font: 700 22px/1.1 var(--display);
   overflow-wrap: anywhere;
 }
 .sheet-player.away {
@@ -775,7 +775,7 @@
 }
 .sheet-player.tbd strong {
   color: var(--muted);
-  font-style: italic;
+  font-style: normal;
 }
 .sheet-note,
 .sheet-error {
@@ -878,7 +878,7 @@ fieldset.sheet-actions[disabled] {
 }
 .sheet-why {
   margin: 0;
-  font: 400 19px/1.35 var(--serif);
+  font: 700 19px/1.35 var(--display);
   letter-spacing: -0.01em;
 }
 .sheet-missing {
@@ -931,7 +931,7 @@ fieldset.sheet-actions[disabled] {
 }
 .sheet-result dd {
   margin: 4px 0 0;
-  font: 400 22px/1.15 var(--serif);
+  font: 700 22px/1.15 var(--display);
 }
 .sheet-close {
   margin-top: 16px;
@@ -963,7 +963,7 @@ fieldset.sheet-actions[disabled] {
   background: color-mix(in srgb, var(--accent-soft) 45%, var(--paper));
 }
 .station .live-dot::before {
-  --pulse: var(--accent);
+  --pulse: var(--live);
   animation: fd-pulse 1.8s ease-out infinite;
 }
 .station .free-dot {
@@ -1053,7 +1053,7 @@ fieldset.sheet-actions[disabled] {
 .board .board-head .board-time {
   display: flex;
   align-items: baseline;
-  font: 400 clamp(52px, 8.5vw, 136px) / 0.88 var(--serif);
+  font: 700 clamp(52px, 8.5vw, 136px) / 0.88 var(--display);
   letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
 }
@@ -1082,7 +1082,7 @@ fieldset.sheet-actions[disabled] {
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #f3f0e8;
+  color: #eff0f1;
 }
 .board-dot {
   display: inline-block;
@@ -1115,7 +1115,7 @@ fieldset.sheet-actions[disabled] {
   position: absolute;
   inset: -8% -6%;
   z-index: -1;
-  background: radial-gradient(55% 60% at 26% 52%, rgba(200, 54, 29, 0.3), transparent 72%);
+  background: radial-gradient(55% 60% at 26% 52%, rgba(255, 74, 31, 0.3), transparent 72%);
   animation: board-glow 6s ease-in-out infinite alternate;
 }
 @keyframes board-glow {
@@ -1133,7 +1133,7 @@ fieldset.sheet-actions[disabled] {
 }
 .board .board-champ h2 {
   max-width: 14ch;
-  color: #f3f0e8;
+  color: #eff0f1;
   font-size: clamp(72px, 14vw, 240px);
   line-height: 0.95;
   animation: champ-rise 0.9s var(--ease-out) 0.15s both;
@@ -1150,7 +1150,7 @@ fieldset.sheet-actions[disabled] {
 }
 .board .board-champ.waiting h2 {
   max-width: none;
-  color: #f3f0e8;
+  color: #eff0f1;
   animation: none;
 }
 .board .board-champ.waiting h2::after {
@@ -1273,7 +1273,7 @@ fieldset.sheet-actions[disabled] {
 }
 .openslot-tag {
   color: var(--accent);
-  font-style: italic;
+  font-style: normal;
 }
 .qheld {
   margin-top: 14px;

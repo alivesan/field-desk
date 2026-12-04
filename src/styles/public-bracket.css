@@ -30,11 +30,11 @@
   min-width: 0;
 }
 .pb-kicker {
-  font: 500 11px/1.3 var(--mono);
-  letter-spacing: 0.1em;
+  margin-top: 6px;
+  font: 600 11.5px/1.35 var(--sans);
+  letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--accent);
-  margin-bottom: 8px;
+  color: var(--muted);
 }
 .pb-title h1 {
   font-size: clamp(30px, 7vw, 52px);
@@ -70,8 +70,8 @@
   height: 7px;
   flex: none;
   border-radius: 50%;
-  background: var(--accent);
-  --pulse: var(--accent);
+  background: var(--live); /* red is for LIVE and nothing else */
+  --pulse: var(--live);
 }
 .pb-live.over .pb-dot {
   background: var(--ink);
@@ -338,8 +338,18 @@
   background: transparent;
 }
 .pb-card.bye {
-  opacity: 0.5;
+  /* quiet, but its words stay readable (fading the card took them under 3:1) */
+  background: transparent;
+  border-style: dashed;
+  border-left-style: solid;
   border-left-color: var(--rule);
+}
+.pb-card.bye .pb-slot:not(.empty) {
+  color: var(--ink-2);
+}
+.pb-card.bye .pb-tag,
+.pb-card.bye .pb-no {
+  color: var(--muted);
 }
 .pb-scroll.following .pb-card:not(.onpath) {
   opacity: 0.36;
@@ -418,7 +428,7 @@
 }
 .pb-slot.empty {
   color: var(--muted);
-  font-style: italic;
+  font-style: normal;
   cursor: default;
 }
 .pb-slot.empty:hover {
@@ -492,7 +502,7 @@
   margin: 18px 0 0;
 }
 .pb-wait {
-  font: italic 400 24px/1.2 var(--serif);
+  font: 700 24px/1.2 var(--display);
   color: var(--muted);
 }
 .pb-plain .btn {
@@ -538,7 +548,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 400 12px/1.4 var(--mono);
+  font: 400 12px/1.4 var(--code);
   color: var(--ink-2);
 }
 .pbl-actions {
@@ -663,7 +673,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 400 24px/1.1 var(--serif);
+  font: 700 24px/1.1 var(--display);
   color: var(--ink);
 }
 /* Called: the whole card turns accent, so it reads from across the room. */
@@ -815,7 +825,7 @@
   overflow-wrap: anywhere;
 }
 .pb-ln-pair em {
-  font: italic 400 13px/1 var(--serif);
+  font: 700 13px/1 var(--display);
   color: var(--muted);
 }
 .pb-ln-no {
@@ -971,7 +981,7 @@
 .pb-row.empty {
   color: var(--muted);
   font-size: 14px;
-  font-style: italic;
+  font-style: normal;
   cursor: default;
 }
 .pb-seed {
@@ -1075,7 +1085,7 @@
 }
 .pb-where p.pb-report {
   margin-bottom: 8px;
-  font: 400 22px/1.2 var(--serif);
+  font: 700 22px/1.2 var(--display);
 }
 .pb-where .btn {
   margin-top: 8px;
@@ -1126,8 +1136,9 @@
  */
 
 .pb {
-  --you: #4a4e8c; /* dusty indigo */
-  --you-soft: rgba(74, 78, 140, 0.12);
+  /* You are the accent: the player's own card, rows and road share the app's one strong colour. */
+  --you: var(--accent);
+  --you-soft: var(--accent-soft);
 }
 
 /* your card: a blue edge until it turns red when you're called */

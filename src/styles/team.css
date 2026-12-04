@@ -53,7 +53,7 @@
 }
 .stl-store strong {
   display: block;
-  font: 400 19px/1.2 var(--serif);
+  font: 700 19px/1.2 var(--display);
 }
 .stl-store span {
   font-size: 12px;

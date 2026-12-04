@@ -3,9 +3,9 @@ import { createPortal } from 'react-dom';
 import { reducedMotion } from '../lib/day-fx.ts';
 
 /** Brand colours as they are in base.css: accent, ink, paper-3 — and a second accent so red leads. */
-export const CONFETTI_PAPER = ['#c8361d', '#161513', '#e1dccf', '#c8361d'];
+export const CONFETTI_PAPER = ['#b23c0a', '#17140f', '#ded7c9', '#ff4a1f'];
 /** The same idea for the dark venue board, where ink would vanish. */
-export const CONFETTI_DARK = ['#c8361d', '#f3f0e8', '#f2b25c', '#e1dccf'];
+export const CONFETTI_DARK = ['#ff4a1f', '#eff0f1', '#f5b14c', '#c9ccd1'];
 
 interface Piece {
   x: number;
@@ -88,8 +88,8 @@ export function Confetti({ run, origin, colors = CONFETTI_PAPER, count = 90, dur
         } else {
           ctx.scale(1, Math.abs(Math.cos(p.rot * 1.7)) * 0.8 + 0.2); // a tumbling flake
           ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-          if (p.color === '#e1dccf') {
-            ctx.strokeStyle = 'rgba(22, 21, 19, 0.3)'; // paper-3 on paper needs an edge to register
+          if (p.color === '#ded7c9') {
+            ctx.strokeStyle = 'rgba(23, 20, 15, 0.3)'; // paper-3 on paper needs an edge to register
             ctx.lineWidth = 1;
             ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
           }

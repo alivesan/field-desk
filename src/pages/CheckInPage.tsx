@@ -151,6 +151,7 @@ export function CheckInPage({ token }: { token: string }) {
     return (
       <div className="ci">
         <main className="ci-inner" aria-busy="true">
+          <h1>Check in.</h1>
           {head}
           <p className="ci-wait">Loading…</p>
         </main>
@@ -162,8 +163,8 @@ export function CheckInPage({ token }: { token: string }) {
     return (
       <div className="ci">
         <main className="ci-inner">
-          {head}
           <h1>{t.title}</h1>
+          {head}
           <p className="ci-deck">{t.body}</p>
           {load.problem !== 'not-found' && (
             <button className="btn block ci-btn" onClick={() => void fetchInfo()}>
@@ -181,9 +182,6 @@ export function CheckInPage({ token }: { token: string }) {
     return (
       <div className="ci">
         <main className="ci-inner ci-done" role="status">
-          <div className="ci-kicker ok">
-            {done.already ? 'Already checked in' : 'Checked in'} · {fmtTime(done.at)}
-          </div>
           <span className="ci-tick" aria-hidden />
           <h1>
             {done.already ? 'You’re already checked in' : 'You’re checked in'}
@@ -196,6 +194,9 @@ export function CheckInPage({ token }: { token: string }) {
               '.'
             )}
           </h1>
+          <div className="ci-kicker ok">
+            {done.already ? 'Already checked in' : 'Checked in'} · {fmtTime(done.at)}
+          </div>
           <p className="ci-deck">Stay close — your match will be called on the screen{where ? ` at ${where}` : ''}.</p>
           <FollowBracket path={info!.bracketPath} me={done.me} />
           <div className="ci-notyou">
@@ -213,8 +214,8 @@ export function CheckInPage({ token }: { token: string }) {
   return (
     <div className="ci">
       <main className="ci-inner">
-        {head}
         <h1>Check in{where ? <span className="ci-store"> at {where}</span> : null}.</h1>
+        {head}
         {info!.open ? (
           <form onSubmit={submit} noValidate>
             <label className="ci-field">

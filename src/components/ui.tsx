@@ -117,6 +117,37 @@ export function NamePrompt() {
 /** From package.json via vite.config.ts `define`; tests that import this file outside Vite get a stand-in. */
 export const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
 
+/** Dark (graphite + safety orange, the default) or light (warm + burnt orange), remembered on this device. */
+function ThemeToggle() {
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'));
+  const flip = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'dark' ? '#18191b' : '#f4f1ea');
+    try {
+      localStorage.setItem('fd.theme', next);
+    } catch {
+      /* not remembered — the switch still works for this visit */
+    }
+    setTheme(next);
+  };
+  const toLight = theme === 'dark';
+  return (
+    <button type="button" className="theme-toggle" onClick={flip} aria-label={toLight ? 'Switch to light mode' : 'Switch to dark mode'} title={toLight ? 'Light mode' : 'Dark mode'}>
+      {toLight ? (
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
+          <circle cx="10" cy="10" r="3.6" />
+          <path d="M10 2.2v1.8M10 16v1.8M2.2 10H4M16 10h1.8M4.5 4.5l1.3 1.3M14.2 14.2l1.3 1.3M4.5 15.5l1.3-1.3M14.2 5.8l1.3-1.3" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden>
+          <path d="M16.5 12.2A6.8 6.8 0 0 1 7.8 3.5a6.8 6.8 0 1 0 8.7 8.7Z" />
+        </svg>
+      )}
+    </button>
+  );
+}
+
 export function Shell({ crumbs = [], children, wide }: { crumbs?: { label: string; href?: string }[]; children: ReactNode; wide?: boolean }) {
   const { role, team, name } = useSync();
   return (
@@ -159,6 +190,7 @@ export function Shell({ crumbs = [], children, wide }: { crumbs?: { label: strin
               </a>
             </nav>
           )}
+          <ThemeToggle />
           <SyncStatus />
         </div>
       </header>
@@ -182,8 +214,9 @@ export function PageHead({ kicker, title, deck, children }: { kicker?: ReactNode
   const route = useRoute().join('/'); // a new page (or another store/event) fades in again
   return (
     <div className="phead fd-enter" key={route}>
-      {kicker && <div className="kicker">{kicker}</div>}
       <h1>{title}</h1>
+      {/* What the page is about (campaign, kind of page) reads as a line under the title, not a label over it. */}
+      {kicker && <div className="kicker">{kicker}</div>}
       {deck && <p className="deck">{deck}</p>}
       {children}
     </div>
