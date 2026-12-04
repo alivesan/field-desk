@@ -280,7 +280,7 @@ function PlayerPage({ view, fetchedAt, stale, onMe, screen, token }: { view: Pub
 
   const tree = mode === 'tree' && matches.length > 0;
   return (
-    <div className={cx('pb', tree ? 'pb-treemode' : 'pb-flow', screen && 'pb-screen')}>
+    <main className={cx('pb', tree ? 'pb-treemode' : 'pb-flow', screen && 'pb-screen')}>
       <Head view={view} fetchedAt={fetchedAt} stale={stale} />
       {screen && (
         // On the venue TV: anyone in the room can scan this and follow the bracket on their own phone (names only, no sign-in).
@@ -304,7 +304,7 @@ function PlayerPage({ view, fetchedAt, stale, onMe, screen, token }: { view: Pub
       )}
 
       {!matches.length ? (
-        <main className="pb-before">
+        <div className="pb-before">
           <section className="pb-out-soon">
             <span className="pb-dot fd-pulse" aria-hidden />
             <div>
@@ -313,7 +313,7 @@ function PlayerPage({ view, fetchedAt, stale, onMe, screen, token }: { view: Pub
             </div>
           </section>
           <Info info={view.info} open />
-        </main>
+        </div>
       ) : (
         <>
           <div className="pb-bar">
@@ -356,7 +356,7 @@ function PlayerPage({ view, fetchedAt, stale, onMe, screen, token }: { view: Pub
         </>
       )}
       <Confetti run={cheer} />
-    </div>
+    </main>
   );
 }
 

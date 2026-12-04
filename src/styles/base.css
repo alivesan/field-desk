@@ -6,9 +6,9 @@
   --paper-3: #e1dccf;
   --ink: #161513;
   --ink-2: #3a3833;
-  --muted: #77726a;
+  --muted: #66615a; /* 5.4:1 on --paper, 5.0:1 on --paper-2 (WCAG AA for small text) */
   --rule: rgba(22, 21, 19, 0.15);
-  --accent: #c8361d;
+  --accent: #b42f19; /* 5.5:1 on --paper, 5.1:1 on --paper-2; paper text on it 5.5:1 */
   --accent-soft: rgba(200, 54, 29, 0.1);
   --ok: #2e6b3f;
   --ok-soft: rgba(46, 107, 63, 0.12);
